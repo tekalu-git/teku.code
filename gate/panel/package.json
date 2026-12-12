@@ -1,0 +1,11 @@
+{
+  "name": "tekucode-gate-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local control panel for the TekuCode gate.",
+  "license": "MIT",
+  "bin": { "tekucode-panel": "./server.mjs" },
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=20" }
+}

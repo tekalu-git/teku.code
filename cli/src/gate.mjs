@@ -1,0 +1,167 @@
+/**
+ * The gate, client side.
+ *
+ * Before the engine may run, the app asks the gate whether this machine is
+ * permitted. The gate is a Cloudflare Worker (`gate/worker`) and the question is
+ * one POST:
+ *
+ *   POST /v1/attest  { fingerprint, version, platform }
+ *     → { allowed: true,  ttlSeconds }
+ *     → { allowed: false, reason: "kill_switch" | "blocked" | "invalid_fingerprint" }
+ *
+ * The fingerprint is the same 43-character hash the app already puts in
+ * `x-freecode-machine-identity`, so the gate never learns any hardware detail.
+ *
+ * Offline behaviour is deliberate: a cached "yes" keeps working for its TTL
+ * (12 hours by default), and after that the app refuses rather than silently
+ * running unlicensed. A refusal is cached too, so a revoked machine does not
+ * get to retry its way back in by going offline.
+ */
+import { createHash } from 'node:crypto'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { identify } from './identity.mjs'
+import { home } from './paths.mjs'
+
+const VERSION = '0.1.0'
+const DEFAULT_TTL = 12 * 60 * 60 * 1000
+
+const cacheFile = join(home, 'gate.json')
+
+export class GateError extends Error {
+  constructor(reason, message) {
+    super(message || reason)
+    this.name = 'GateError'
+    this.reason = reason
+  }
+}
+
+/** Where the gate is. Unset means "no gate", which is only right in development. */
+export function gateUrl() {
+  const value = process.env.TEKUCODE_GATE_URL?.trim()
+  return value ? value.replace(/\/+$/, '') : undefined
+}
+
+/**
+ * This machine's identifier.
+ *
+ * The fingerprint in the identity header is already a SHA-256 over the machine
+ * snapshot, which is exactly what the gate wants. It is re-derived here rather
+ * than copied so the value cannot drift from the header the API sees.
+ */
+export function fingerprint() {
+  return identify().fingerprint
+}
+
+async function readCache() {
+  try {
+    return JSON.parse(await readFile(cacheFile, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+async function writeCache(value) {
+  try {
+    await mkdir(dirname(cacheFile), { recursive: true })
+    await writeFile(cacheFile, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  } catch {
+    // a cache that cannot be written is not fatal; the next run just asks again
+  }
+}
+
+function fresh(entry, ttlMs) {
+  if (!entry || typeof entry.at !== 'number') return false
+  return Date.now() - entry.at < ttlMs
+}
+
+/**
+ * Ask the gate. Returns the decision, or throws `GateError` when the answer is
+ * a refusal or cannot be obtained.
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.force]  ignore the cache
+ * @param {number}  [options.timeoutMs]
+ */
+export async function check({ force = false, timeoutMs = 8000 } = {}) {
+  const base = gateUrl()
+  if (!base) return { allowed: true, reason: 'no_gate', cached: false }
+
+  const id = fingerprint()
+  const cache = await readCache()
+
+  if (!force && cache && cache.fingerprint === id) {
+    // A refusal is honoured from cache with no expiry: only a new answer from
+    // the gate can lift it.
+    if (cache.allowed === false) {
+      throw new GateError(cache.reason || 'blocked', cache.message)
+    }
+    const ttl = (cache.ttlSeconds ? cache.ttlSeconds * 1000 : DEFAULT_TTL)
+    if (fresh(cache, ttl)) return { allowed: true, reason: 'cached', cached: true }
+  }
+
+  let response
+  try {
+    response = await fetch(`${base}/v1/attest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fingerprint: id, version: VERSION, platform: process.platform }),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch (error) {
+    // The network failed rather than the gate saying no. A still-valid cached
+    // yes is allowed to carry on; anything else is a refusal, because the
+    // alternative is that unplugging the network defeats the switch.
+    if (cache && cache.fingerprint === id && cache.allowed === true) {
+      const ttl = cache.ttlSeconds ? cache.ttlSeconds * 1000 : DEFAULT_TTL
+      if (fresh(cache, ttl)) return { allowed: true, reason: 'cached_offline', cached: true }
+      throw new GateError('gate_unreachable', 'the gate could not be reached and the last check has expired')
+    }
+    throw new GateError('gate_unreachable', `the gate could not be reached: ${error.message}`)
+  }
+
+  let body
+  try {
+    body = await response.json()
+  } catch {
+    throw new GateError('gate_invalid', `the gate answered ${response.status} without JSON`)
+  }
+
+  if (response.ok === false && !body.reason) {
+    throw new GateError('gate_invalid', `the gate answered ${response.status}`)
+  }
+
+  if (body.allowed !== true) {
+    await writeCache({
+      fingerprint: id,
+      allowed: false,
+      reason: body.reason || 'denied',
+      message: body.message,
+      at: Date.now(),
+    })
+    throw new GateError(body.reason || 'denied', body.message)
+  }
+
+  await writeCache({
+    fingerprint: id,
+    allowed: true,
+    ttlSeconds: Number(body.ttlSeconds) || undefined,
+    at: Date.now(),
+  })
+  return { allowed: true, reason: 'ok', cached: false }
+}
+
+/** A short, stable label for logs and the doctor: never the whole hash. */
+export function shortFingerprint() {
+  try {
+    const id = fingerprint()
+    return `${id.slice(0, 6)}…${id.slice(-4)}`
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** A checksum of the fingerprint, so the panel can be shown something to paste. */
+export function fingerprintDigest() {
+  return createHash('sha256').update(fingerprint()).digest('hex').slice(0, 12)
+}

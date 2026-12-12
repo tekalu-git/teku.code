@@ -1,0 +1,6 @@
+# Build output and machine-local paths. The signed APK people download lives in
+# ../../android-dist and is committed on purpose.
+.gradle/
+build/
+local.properties
+*.keystore

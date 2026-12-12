@@ -22,6 +22,7 @@ import { buildConfig, writeConfig } from "./config"
 import { credentialRoot, opencodeFile } from "./paths"
 import { startRelay, type Relay } from "./relay"
 import { usage } from "./usage"
+import { check as gateCheck } from "./gate"
 
 export { AuthError, AUTH_ORIGIN, API_ORIGIN } from "./auth"
 
@@ -119,6 +120,19 @@ async function runRefresh() {
   }
 
   try {
+    // Asked before anything else: a paused install should not sign in, refresh a
+    // catalogue or start a relay. The relay is the only route to the funded
+    // model, so not starting it is the whole enforcement.
+    const gate = await gateCheck()
+    if (!gate.allowed) {
+      return (state = {
+        status: "failed",
+        error: gate.reason === "kill_switch"
+          ? "TekuCode has been paused by its author"
+          : `This machine is not permitted to use TekuCode (${gate.reason})`,
+      })
+    }
+
     const who = await account()
 
     if (!who) throw new Error("authentication_required")

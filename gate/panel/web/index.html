@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TekuCode · control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <svg viewBox="0 0 56 36" class="mark" aria-label="TekuCode">
+      <path d="M0 6H24V12H15V36H9V12H0V6Z"/>
+      <path d="M0 6H24V12H6V30H24V36H0V6Z" transform="translate(32 0)"/>
+    </svg>
+    <div>
+      <b>TekuCode</b>
+      <span>control panel</span>
+    </div>
+  </div>
+  <div class="gate" id="gateHost">—</div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Everyone, at once</h1>
+      <p id="killDetail">Checking the switch…</p>
+    </div>
+    <button class="switch" id="killSwitch" role="switch" aria-checked="false" aria-labelledby="killTitle">
+      <span class="knob"></span>
+      <span class="hint" id="killTitle">Paused</span>
+    </button>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Machines</h2>
+      <div class="section-tools">
+        <input id="filter" type="search" placeholder="filter by id or note" autocomplete="off" spellcheck="false">
+        <button class="btn" id="refresh" type="button">Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="machines">
+        <thead>
+          <tr>
+            <th>Machine</th>
+            <th>Runs</th>
+            <th>Last seen</th>
+            <th>Version</th>
+            <th>State</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="machineRows"></tbody>
+      </table>
+      <p class="empty" id="emptyMachines">Nobody has run a build yet.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Blocked</h2>
+    <ul class="blocked" id="blockedList"></ul>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@
 import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { account, AuthError, fundedModels, pollLogin, startLogin } from '../src/auth.mjs'
+import { check as gateCheck, gateUrl, GateError, shortFingerprint } from '../src/gate.mjs'
 import { buildConfig, launchEnv, writeConfig } from '../src/config.mjs'
 import * as mcp from '../src/mcp.mjs'
 import { probe } from '../src/probe.mjs'
@@ -32,6 +33,7 @@ const USAGE = `tekucode — opencode with Freecode's funded models and your MCP 
       -- <command...> [--env K=V]    local server
   tekucode mcp remove <name>        remove a server
   tekucode mcp test <name>          run the MCP handshake and list tools
+  tekucode gate                     gate answer and this machine's id
   tekucode doctor [--offline]       check engine, account, models, relay
   tekucode launch [-- args]         run the engine on this app's config
   tekucode run <message...>         one-shot run (same config, no TUI)
@@ -54,6 +56,28 @@ async function requireAccount() {
     fail('not signed in — run `tekucode login`')
   }
   return signedIn
+}
+
+/**
+ * Ask the gate before anything can run.
+ *
+ * This is the one place the app consents to being switched off, so it is called
+ * from every path that reaches the model — `launch`, `run` and `doctor` — and
+ * not from the paths that only read local state.
+ */
+async function requireGate() {
+  try {
+    const decision = await gateCheck()
+    if (decision.cached) {
+      process.stderr.write(`tekucode: gate ok (${decision.reason})\n`)
+    }
+    return decision
+  } catch (error) {
+    if (error instanceof GateError) {
+      fail(`tekucode is not available on this machine (${error.reason})\n${error.message ?? ''}\n\ngate: ${gateUrl() ?? 'unset'}\nmachine: ${shortFingerprint()}`)
+    }
+    throw error
+  }
 }
 
 async function cmdLogin() {
@@ -145,6 +169,7 @@ async function cmdMcp(argv) {
 
 /** Run the engine on a fresh relay, then tear both down together. */
 async function launchEngine(childArgs = []) {
+  await requireGate()
   await requireAccount()
   const { models, defaultModel } = await fundedModels()
   const relay = await startRelay({ model: defaultModel })
@@ -193,6 +218,19 @@ async function cmdDoctor(argv) {
   }
 
   record('node', process.version)
+
+  if (gateUrl()) {
+    try {
+      const decision = await gateCheck({ force: true })
+      record('gate', `${gateUrl()} · allowed${decision.cached ? ' (cached)' : ''}`)
+    } catch (error) {
+      record('gate', `${gateUrl()} · ${error.reason ?? 'unknown'}: ${error.message ?? ''}`, false)
+      process.stdout.write(`${lines.join('\n')}\n`)
+      process.exit(1)
+    }
+  } else {
+    record('gate', 'not configured (TEKUCODE_GATE_URL unset)', false)
+  }
 
   // The engine is whatever `opencode` this machine has; report the version so a
   // mismatch with MCP support is obvious.
@@ -264,6 +302,22 @@ async function cmdDoctor(argv) {
   process.exit(ok ? 0 : 1)
 }
 
+/** Show the gate's answer and this machine's identifier, for the panel. */
+async function cmdGate() {
+  const url = gateUrl()
+  process.stdout.write(`gate    ${url ?? 'unset (TEKUCODE_GATE_URL)'}\n`)
+  process.stdout.write(`machine ${shortFingerprint()}\n`)
+  if (!url) return
+  try {
+    const decision = await gateCheck({ force: true })
+    process.stdout.write(`answer  allowed${decision.cached ? ' (cached)' : ''}\n`)
+  } catch (error) {
+    process.stdout.write(`answer  refused · ${error.reason ?? 'unknown'}\n`)
+    if (error.message) process.stdout.write(`        ${error.message}\n`)
+    process.exitCode = 1
+  }
+}
+
 async function cmdConfig() {
   const { models, defaultModel } = await fundedModels()
   const relay = await startRelay({ model: defaultModel })
@@ -294,6 +348,8 @@ async function main() {
         return await cmdMcp(argv)
       case 'doctor':
         return await cmdDoctor(argv)
+      case 'gate':
+        return await cmdGate()
       case 'config':
         return await cmdConfig()
       case 'run':

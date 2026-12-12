@@ -7,6 +7,7 @@ desktop/   the branded opencode desktop app (Solid + Electron) with the TekuCode
 cli/       tekucode — sign in, list funded models, relay inference, MCP store
 mobile/    TekuCode Mobile — an Android APK: the server, the key and the relay run on the phone
            mobile/web is the shared shell; mobile/android is the app around it
+gate/      a kill switch for builds you hand out — Cloudflare Worker + local control panel
 ```
 
 ## desktop/
@@ -62,6 +63,23 @@ adb install -r mobile/android-dist/tekucode-mobile-0.1.0-debug-signed.apk
 `mobile/android-dist/` holds the built APK; `mobile/android/README.md` has the
 toolchain and the device-integration table, `mobile/README.md` the server, and
 `mobile/termux/README.md` the shell path.
+
+## The gate
+
+A kill switch, so builds you hand out can be switched off or cut per machine.
+
+* `gate/worker` is a Cloudflare Worker with one KV namespace: `POST /v1/attest`
+  answers yes or no, and the admin routes drive the switch.
+* `gate/panel` is a local web control panel on `127.0.0.1`: one big switch, the
+  machines that have asked, and a block list.
+* both clients ask before the funded model is offered — the CLI in
+  `launch`/`run`/`doctor`, the desktop in `freecode/gate.ts` before it starts the
+  relay. No relay, no model.
+
+A machine is identified by the same fingerprint hash it already sends to the
+Freecode API, so the gate stores no hardware detail, no email and no content.
+A cached yes expires; a cached no does not; an unreachable gate is a refusal.
+See `gate/README.md` for the honest account of what that does and does not stop.
 
 ## Sign-in
 

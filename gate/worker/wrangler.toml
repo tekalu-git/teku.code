@@ -1,0 +1,20 @@
+name = "tekucode-gate"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# The one namespace: kill switch, blocked machines, and the list of machines
+# that have been seen. Create it with `wrangler kv namespace create GATE` and
+# paste the id here.
+[[kv_namespaces]]
+binding = "GATE"
+id = "REPLACE_WITH_KV_ID"
+
+[vars]
+# How long a client may cache a yes before it must ask again.
+ATTEST_TTL = "43200"
+
+# Leave this restricted to the panel's origin once you know it. "*" keeps the
+# curl examples working.
+ALLOW_ORIGIN = "*"
+
+# ADMIN_TOKEN is a secret: `wrangler secret put ADMIN_TOKEN`, never here.
