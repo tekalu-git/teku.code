@@ -36,6 +36,11 @@ export const FreecodeLoginPoll = Schema.Union([
   Schema.Struct({ status: Schema.Literal("waiting"), intervalSeconds: Schema.Number }),
   Schema.Struct({ status: Schema.Literal("denied") }),
   Schema.Struct({ status: Schema.Literal("expired") }),
+  // A poll that ended in a state the UI must show: a gate refusal, a failed
+  // activation, a missing credential. Without this variant main had to throw,
+  // and a throw crosses the rpc boundary as a defect, which the renderer can
+  // only report as "Desktop IPC handler failed" — true, and useless.
+  Schema.Struct({ status: Schema.Literal("failed"), error: Schema.String }),
   Schema.Struct({
     status: Schema.Literal("authenticated"),
     account: FreecodeAccount,

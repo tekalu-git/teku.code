@@ -271,7 +271,11 @@ export async function pollBeginLogin(): Promise<LoginPoll> {
   flow = undefined
   const next = await refresh()
 
-  if (next.status !== "ready") throw new Error(next.status === "failed" ? next.error : "authentication_required")
+  if (next.status !== "ready") {
+    // Reported, not thrown: a defect here would reach the renderer as a generic
+    // IPC failure and hide the reason (a gate refusal, a failed activation).
+    return { status: "failed", error: next.status === "failed" ? next.error : "authentication_required" }
+  }
 
   return { status: "authenticated", account: result.user, model: next.model }
 }

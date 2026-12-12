@@ -178,14 +178,21 @@ function refreshLive(): Promise<void> {
 /** Synchronous on purpose: the relay must not stall on a call it does not need. */
 export function allowNow(): { allowed: boolean; message?: string; pending?: boolean } {
   if (!gateUrl()) return { allowed: true }
-  if (live.allowed === false) return { allowed: false, message: live.message }
+  // Read once: `refreshLive` mutates this object, so a narrowing across the call
+  // is wrong and TypeScript reports the second comparison as impossible.
+  const allowed: boolean | undefined = live.allowed
+  const message = live.message
+  if (allowed === false) return { allowed: false, message }
 
   if (Date.now() > live.expiresAt) {
     void refreshLive()
-    if (live.allowed === false) return { allowed: false, message: live.message }
-    if (live.allowed === undefined) return { allowed: false, pending: true }
+    const after: boolean | undefined = live.allowed
+    if (after === false) return { allowed: false, message: live.message }
+    if (after === undefined) return { allowed: false, pending: true }
+    return { allowed: true, message: live.message }
   }
-  return { allowed: live.allowed !== false, message: live.message }
+
+  return { allowed: true, message }
 }
 
 /** Prime it so the first completion does not race the first check. */

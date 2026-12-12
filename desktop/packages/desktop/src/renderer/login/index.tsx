@@ -71,6 +71,8 @@ export function LoginGate(props: {
 
         if (result.status === "expired") return settle({ type: "poll.expired" })
 
+        if (result.status === "failed") return settle({ type: "poll.failed", message: result.error })
+
         settle({ type: "poll.waiting", intervalSeconds: result.intervalSeconds })
       },
       (error: Error) => settle({ type: "poll.failed", message: message(error) }),
