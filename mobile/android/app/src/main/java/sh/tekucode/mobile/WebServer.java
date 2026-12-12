@@ -40,6 +40,7 @@ public final class WebServer {
     private final Freecode freecode;
     private final Mcp mcp;
     private final Skills skills;
+    private final Toolbox toolbox;
     private final String key = UUID.randomUUID().toString();
     private final Map<String, Flow> flows = new LinkedHashMap<>();
     private final long startedAt = System.currentTimeMillis();
@@ -64,6 +65,7 @@ public final class WebServer {
         this.freecode = freecode;
         this.mcp = new Mcp(this.context, freecode);
         this.skills = new Skills(this.context);
+        this.toolbox = new Toolbox(this.context);
     }
 
     public int port() {
@@ -100,6 +102,10 @@ public final class WebServer {
             }
         }
         port = server.getLocalPort();
+        // The shell shims need the key, and the applet symlinks have to exist
+        // before the first command runs.
+        toolbox.install();
+        toolbox.writeKey(key);
         running = true;
         thread = new Thread(() -> {
             while (running) {
@@ -405,6 +411,11 @@ public final class WebServer {
             return;
         }
 
+        if (path.equals("/api/tool") && method.equals("POST")) {
+            handleTool(request, output);
+            return;
+        }
+
         if (path.equals("/api/device") && method.equals("GET")) {
             sendJson(output, 200, Device.remembered(context), false);
             return;
@@ -613,6 +624,51 @@ public final class WebServer {
 
     private static void writeFrame(OutputStream output, JSONObject frame) throws IOException {
         output.write(("data: " + frame + "\n\n").getBytes(StandardCharsets.UTF_8));
+        output.flush();
+    }
+
+    /**
+     * The shell's network and package manager.
+     *
+     * The body is three plain lines — action, url, target — because a shell with
+     * no helper libraries should not have to build JSON. The reply is plain text
+     * for the same reason.
+     */
+    private void handleTool(Request request, OutputStream output) throws Exception {
+        String body = new String(request.body, StandardCharsets.UTF_8);
+        String[] lines = body.split("\n", 4);
+        String action = lines.length > 0 ? lines[0].trim() : "";
+        String url = lines.length > 1 ? lines[1].trim() : "";
+        String target = lines.length > 2 ? lines[2].trim() : "";
+
+        try {
+            String text;
+            switch (action) {
+                case "fetch":
+                    text = toolbox.fetch(url, target);
+                    break;
+                case "install":
+                    text = toolbox.install(url, target);
+                    break;
+                default:
+                    sendText(output, 400, "unknown action: " + action);
+                    return;
+            }
+            sendText(output, 200, text);
+        } catch (Exception failure) {
+            sendText(output, 400, String.valueOf(failure.getMessage()));
+        }
+    }
+
+    private static void sendText(OutputStream output, int status, String text) throws IOException {
+        byte[] bytes = (text == null ? "" : text).getBytes(StandardCharsets.UTF_8);
+        String reason = status == 200 ? "OK" : "Bad Request";
+        String head = "HTTP/1.1 " + status + " " + reason + "\r\n"
+                + "content-type: text/plain; charset=utf-8\r\n"
+                + "content-length: " + bytes.length + "\r\n"
+                + "connection: close\r\n\r\n";
+        output.write(head.getBytes(StandardCharsets.UTF_8));
+        output.write(bytes);
         output.flush();
     }
 

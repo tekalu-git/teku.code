@@ -32,8 +32,14 @@ public final class Chat {
     private static final String BASE_SYSTEM =
             "You are TekuCode, running inside the user's phone. Answer in Markdown, and fence code with its language. "
                     + "Be direct and concrete; a tablet-sized screen means short paragraphs and tight lists. "
-                    + "You have a `terminal`: a real shell as this app, with toybox available and a working "
-                    + "directory that persists between calls. "
+                    + "You have a `terminal`: a real shell as this app, with a persistent working directory "
+                    + "in ~/work. It has Android's toybox — about 210 applets: ls, grep, sed, find, tar, "
+                    + "gzip, xz, patch, diff, vi, nc, sha256sum, base64, xargs, awk is NOT among them. "
+                    + "`wget` and `curl` work and go through the app, because Android gives a shell no DNS. "
+                    + "`install-tool URL [name]` saves a shell script to ~/bin and tells you how to run it. "
+                    + "Two limits, do not fight them: there is no root and no package repository, and Android "
+                    + "refuses to execute a file the app downloaded, so install scripts rather than binaries. "
+                    + "Prefer writing a shell script for anything repetitive. "
                     + "You have `search` (Exa web search, free, no key needed), `fetch` (Exa page text) and "
                     + "`browse` (read one page locally), plus any tools the "
                     + "user's MCP servers expose. Search first when a question depends on live or recent information; "
@@ -92,6 +98,25 @@ public final class Chat {
                         .put("type", "object")
                         .put("properties", properties)
                         .put("required", new JSONArray().put("command")));
+    }
+
+    private static JSONObject installTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("url", new JSONObject()
+                .put("type", "string")
+                .put("description", "Direct link to a static Linux binary, or an .apk/.tar.gz/.zip "
+                        + "containing one. It must be built for this phone's architecture."));
+        properties.put("name", new JSONObject()
+                .put("type", "string")
+                .put("description", "What to call it on PATH. Defaults to the file name in the URL."));
+        return new JSONObject()
+                .put("name", "install_tool")
+                .put("description", "Download a program and put it on PATH, so the terminal can run it. "
+                        + "Refuses anything that is not an executable for this phone.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("url")));
     }
 
     private static JSONObject searchTool() throws Exception {
@@ -318,7 +343,10 @@ public final class Chat {
                 String output;
                 boolean failed = false;
                 try {
-                    if ("terminal".equals(use.name)) {
+                    if ("install_tool".equals(use.name)) {
+                        output = toolboxOf(context).install(use.input.optString("url", ""),
+                                use.input.optString("name", ""));
+                    } else if ("terminal".equals(use.name)) {
                         output = Terminal.run(context, use.input.optString("command", ""));
                     } else if ("search".equals(use.name)) {
                         output = Search.run(context, use.input.optString("query", ""),
@@ -362,6 +390,19 @@ public final class Chat {
         sink.frame(new JSONObject().put("type", "done"));
     }
 
+    private static final java.util.Map<android.content.Context, Toolbox> TOOLBOXES =
+            new java.util.WeakHashMap<>();
+
+    private static Toolbox toolboxOf(android.content.Context context) {
+        synchronized (TOOLBOXES) {
+            Toolbox existing = TOOLBOXES.get(context);
+            if (existing != null) return existing;
+            Toolbox created = new Toolbox(context);
+            TOOLBOXES.put(context, created);
+            return created;
+        }
+    }
+
     /** The system prompt, with every enabled skill appended. */
     private static String systemPrompt(Skills skills, String custom) {
         StringBuilder system = new StringBuilder(BASE_SYSTEM);
@@ -380,6 +421,7 @@ public final class Chat {
     private static JSONArray tools(Mcp mcp) throws Exception {
         JSONArray tools = new JSONArray();
         tools.put(terminalTool());
+        tools.put(installTool());
         tools.put(searchTool());
         tools.put(fetchTool());
         tools.put(browseTool());

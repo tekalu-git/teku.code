@@ -4,6 +4,7 @@ import android.content.Context;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -45,13 +46,20 @@ public final class Terminal {
     public static synchronized void ensure(Context context) throws Exception {
         if (process != null && process.isAlive()) return;
 
-        cwd = context.getFilesDir().getAbsolutePath();
+        // Projects live in ~/work so the home directory stays tidy.
+        File work = new Toolbox(context).work();
+        if (!work.exists()) work.mkdirs();
+        cwd = work.getAbsolutePath();
         ProcessBuilder builder = new ProcessBuilder("/system/bin/sh");
         builder.redirectErrorStream(true);
         builder.directory(new java.io.File(cwd));
         builder.environment().put("HOME", cwd);
         builder.environment().put("TERM", "dumb");
-        builder.environment().put("PATH", "/system/bin:/system/xbin:/vendor/bin:/product/bin");
+        // ~/bin first: every BusyBox applet and anything installed since.
+        File bin = new Toolbox(context).bin();
+        String path = bin.getAbsolutePath()
+                + ":/system/bin:/system/xbin:/vendor/bin:/product/bin:/system/sbin";
+        builder.environment().put("PATH", path);
         builder.environment().put("PS1", "");
         process = builder.start();
         stdin = process.getOutputStream();
@@ -61,8 +69,15 @@ public final class Terminal {
         reader.setDaemon(true);
         reader.start();
 
-        // Establish a known starting point and silence the prompt.
-        run(context, "cd " + quote(cwd) + " && export PS1='' PS2='' 2>/dev/null; true");
+        // Establish a known starting point, then load the shims. Sourcing is the
+        // point: env.sh defines wget/curl/install-tool as functions, which run
+        // where a shebang script in app storage could not be executed.
+        File env = new Toolbox(context).env();
+        run(context, "cd " + quote(cwd)
+                + " && export HOME=" + quote(context.getFilesDir().getAbsolutePath())
+                + " && unset LD_PRELOAD LD_LIBRARY_PATH"
+                + " && { [ -f " + quote(env.getAbsolutePath()) + " ] && . "
+                + quote(env.getAbsolutePath()) + " || true; }");
     }
 
     /** Read stdout until the shell exits, publishing it to whoever is waiting. */

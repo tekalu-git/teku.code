@@ -98,6 +98,43 @@ public final class Http {
         return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    /**
+     * Download straight to a file, byte for byte.
+     *
+     * {@link #request} decodes the body as UTF-8, which would corrupt a binary;
+     * an executable has to be copied as-is, so this streams instead.
+     *
+     * @return the number of bytes written
+     */
+    public static long download(String url, java.io.File target, int readTimeoutMs, long maxBytes) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(readTimeoutMs);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("user-agent", "TekuCode/" + Freecode.VERSION + " (Android)");
+        try {
+            int status = connection.getResponseCode();
+            if (status >= 400) {
+                throw new IllegalStateException("the server answered " + status);
+            }
+            long total = 0;
+            try (InputStream input = connection.getInputStream();
+                 java.io.FileOutputStream output = new java.io.FileOutputStream(target)) {
+                byte[] chunk = new byte[64 * 1024];
+                int read;
+                while ((read = input.read(chunk)) != -1) {
+                    total += read;
+                    if (total > maxBytes) throw new IllegalStateException("that file is too large to install");
+                    output.write(chunk, 0, read);
+                }
+            }
+            return total;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     public static JSONObject getJson(String url, Map<String, String> headers) throws Exception {
         Result result = request("GET", url, null, headers, 20000, 4 * 1024 * 1024);
         return result.json();

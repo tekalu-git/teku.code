@@ -97,19 +97,61 @@ the timeline as one line, with what it touched and whether it finished.
 
 ## The terminal
 
-Android ships toybox, so `sh -c` already has everything a coding agent needs; the
-only thing missing is a pty, and a pty needs JNI. Instead of shipping a native
-library, `Terminal` keeps one `sh` process alive and frames each command:
+A real shell, with two platform limits that shaped it — both found by testing on
+the device rather than assumed:
 
-```
-write:  <command>; echo __TEKU_<n>__
-read :  every line up to that marker
-```
+**An app cannot execute a file it wrote.** Since Android 10, `execve` on
+`app_data_file` returns EACCES for the app itself (`run-as` succeeds, which is a
+misleading way to discover this). So helpers are shell *functions* sourced from
+`~/bin/env.sh`, not scripts with a shebang: a function is read by a running
+shell, which is allowed.
 
-That gives a persistent working directory, real stdout, stderr and exit codes,
-with no dependency and nothing to install. It runs as the app's own uid inside
-the app sandbox. Interactive full-screen programs (vim, top) do not work: there
-is no terminal emulation, only a pipe.
+**A static musl binary cannot run in an app at all.** BusyBox ships as static-PIE
+and its startup issues `rseq`, which the app's seccomp filter kills with SIGSYS
+(exit 159). That was verified with three different BusyBox builds and three ABIs.
+The rule generalises: any downloaded musl tool dies the same way.
+
+So the userland is the one Android already provides — **toybox**, about 210
+applets that are bionic and therefore run: `ls`, `grep`, `sed`, `find`, `tar`,
+`gzip`, `xz`, `patch`, `diff`, `vi`, `nc`, `sha256sum`, `base64`, `xargs`,
+`readelf`, `nc`. There is no `awk` and no `wget` in it.
+
+The gaps are covered by the app:
+
+| Shell function | What it does |
+|---|---|
+| `wget URL [-O path]` | downloads through the app's HTTP stack, because Android gives a shell no `/etc/resolv.conf` and an app cannot create one |
+| `curl URL` | same |
+| `install-tool URL [name]` | saves a *shell script* to `~/bin`; refuses binaries and says why |
+
+Everything else is a normal shell: one persistent `sh`, framed by a sentinel so
+each call returns its own output and exit code, with `cd` persisting between
+calls. The working directory starts in `~/work`.
+
+What this means in practice: the model can read and write files, fetch URLs,
+parse with `sed`/`cut`/`tr`, unpack archives, hash things, and write shell
+scripts to automate all of it. It cannot `apt install`, and it cannot run a
+downloaded binary. That is the platform, not a shortcut — root or Termux would be
+needed for more, and neither is a dependency worth carrying.
+
+## What the terminal can and cannot do
+
+Verified on the device, not assumed:
+
+| | |
+|---|---|
+| read, write, move, search files | ✅ |
+| `sed`, `cut`, `tr`, `grep`, `find`, `xargs`, `sha256sum`, `tar`, `gzip`, `xz`, `patch`, `diff`, `vi`, `nc` | ✅ (toybox, ~210 applets) |
+| fetch a URL (`wget`, `curl`) through the app | ✅ |
+| write a shell script and run it with `sh` | ✅ |
+| `apt`/`pkg install` of native packages | ❌ no root, no repository |
+| run a downloaded binary | ❌ Android forbids exec from app storage |
+| `node`, `npm`, `python`, `git` | ❌ not present, and cannot be installed |
+
+The last row is the real limit. A runtime would have to ship inside the APK as a
+native library (the one exec-allowed place) and be built against bionic. If that
+becomes worth the size, `nodejs-mobile` is the path — it is a deliberate decision
+about a 40 MB APK, not something to slip in.
 
 ## Production build
 
