@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.TekuCode" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101316</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#101316</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

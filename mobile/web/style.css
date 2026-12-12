@@ -69,6 +69,17 @@
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
+  /* Geometry. A WebView reports env(safe-area-inset-*) as zero and cannot know a
+     display's rounded corners, so the app writes these in wvpx from the real
+     WindowInsets; the browser build falls back to env(). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --corner-tl: 0px;
+  --corner-tr: 0px;
+  --corner-bl: 0px;
+  --corner-br: 0px;
   /* elevation, as the desktop draws it: a hairline plus one soft drop */
   --elevation-raised: 0 0 0 0.5px var(--border-base), 0 8px 24px -12px rgba(0, 0, 0, 0.7);
   --elevation-popover: 0 0 0 0.5px var(--border-base), 0 18px 48px -18px rgba(0, 0, 0, 0.85);
@@ -108,6 +119,72 @@
     color-scheme: light;
   }
 }
+
+/* ---------- Material You 3 ----------
+   The app writes the device's own tonal palette onto :root (see Material.java).
+   These rules only apply once it has: without the attribute the shell keeps the
+   TekuCode grass theme, which is still the default. */
+:root[data-dynamic="true"] {
+  /* Surfaces follow the wallpaper; the accent is handled below. */
+  --bg-base: var(--mu-bg-base, var(--bg-base));
+  --bg-deep: var(--mu-bg-deep, var(--bg-deep));
+  --bg-layer-01: var(--mu-bg-layer, var(--bg-layer-01));
+  --bg-layer-02: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-02)) 82%, var(--mu-text, #fff) 18%);
+  --bg-layer-03: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-03)) 68%, var(--mu-text, #fff) 32%);
+  --border-base: var(--mu-border, var(--border-base));
+  --border-weak: color-mix(in oklab, var(--mu-border, var(--border-weak)) 60%, transparent);
+  --border-muted: color-mix(in oklab, var(--mu-border, var(--border-muted)) 40%, transparent);
+  --text-base: var(--mu-text, var(--text-base));
+  --text-strong: color-mix(in oklab, var(--mu-text, var(--text-strong)) 82%, #fff 18%);
+  --text-muted: var(--mu-text-muted, var(--text-muted));
+  --wm-stem: var(--mu-text, var(--wm-stem));
+  --wm-strong: color-mix(in oklab, var(--mu-text, var(--wm-strong)) 82%, #fff 18%);
+  --wm-weak: var(--mu-text-muted, var(--wm-weak));
+}
+
+/* The accent is the device's own, monochrome and all. Only the text colour on
+   a filled button has to flip, because a grey accent is light in dark mode. */
+:root[data-dynamic="true"] {
+  --accent: var(--mu-accent, var(--accent));
+  --accent-dim: var(--mu-accent-dim, var(--accent-dim));
+  --accent-strong: var(--mu-accent-bright, var(--accent-strong));
+  --on-accent: color-mix(in oklab, var(--mu-accent, #5fd068) 25%, #000);
+}
+:root[data-dynamic="true"] .btn.primary,
+:root[data-dynamic="true"] .send-btn { color: var(--on-accent); }
+:root[data-dynamic="true"] .switch[aria-checked="true"]::after { background: var(--on-accent); }
+:root[data-dynamic="true"] .meter-fill { background: var(--accent); }
+
+/* Material 3 shape: a larger, squarer corner on the big surfaces, and the
+   four-tone state layer the platform already paints (8% hover, 12% press). */
+:root[data-dynamic="true"] .composer,
+:root[data-dynamic="true"] .panel,
+:root[data-dynamic="true"] .sheet { border-radius: 24px; }
+:root[data-dynamic="true"] .sheet { border-radius: 28px 28px 0 0; }
+:root[data-dynamic="true"] .pill,
+:root[data-dynamic="true"] .suggestion,
+:root[data-dynamic="true"] .btn,
+:root[data-dynamic="true"] .send-btn { border-radius: 999px; }
+:root[data-dynamic="true"] .pill { padding-inline: 12px 10px; }
+:root[data-dynamic="true"] .msg.user .bubble { border-radius: 20px 20px 6px 20px; }
+:root[data-dynamic="true"] .send-btn { width: 36px; height: 36px; }
+:root[data-dynamic="true"] .msg.assistant .who .tag {
+  font-family: var(--font-sans); font-size: 11.5px; letter-spacing: 0.01em; text-transform: none;
+}
+:root[data-dynamic="true"] .code,
+:root[data-dynamic="true"] .code pre { border-radius: 16px; }
+
+/* The display's own rounded corners: the drawer and the sheets clip inside them. */
+.drawer {
+  border-start-start-radius: 0;
+  padding-left: max(10px, var(--safe-left));
+}
+.sheet {
+  border-end-start-radius: var(--corner-bl);
+  border-end-end-radius: var(--corner-br);
+}
+#jump { right: calc(14px + var(--safe-right)); }
+.composer-lane { padding-inline: max(12px, var(--safe-left)) max(12px, var(--safe-right)); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overscroll-behavior: none; }
@@ -155,6 +232,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 /* ---------- buttons & panels ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 0; max-width: 100%;
   min-height: 34px; padding: 0 12px; border-radius: var(--radius-md);
   border: 0.5px solid var(--border-base); background: var(--bg-layer-01); color: var(--text-base);
   font-size: 13px; font-weight: 500; letter-spacing: -0.04px;
@@ -173,7 +251,9 @@ code, pre, kbd { font-family: var(--font-mono); }
 }
 .panel h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-strong); letter-spacing: -0.04px; }
 .panel-lede { margin: 0; font-size: 13px; color: var(--text-muted); }
-.panel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.panel-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 4px; }
+.panel-row .btn { padding-inline: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .status-line { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); min-height: 18px; }
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border-base); border-top-color: var(--accent); animation: spin 0.8s linear infinite; flex: none; }
@@ -182,7 +262,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 /* ---------- login ---------- */
 #login {
   min-height: 100%; display: flex; flex-direction: column;
-  padding: calc(20px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  padding: calc(20px + var(--safe-top)) 18px calc(18px + var(--safe-bottom));
 }
 .login-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; max-width: 460px; width: 100%; margin: 0 auto; }
 .login-head { display: grid; gap: 10px; }
@@ -199,7 +279,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg-base); }
 .titlebar {
   display: flex; align-items: center; gap: 4px; flex: none;
-  height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0;
+  height: calc(44px + var(--safe-top)); padding: var(--safe-top) 8px 0;
   border-bottom: 0.5px solid var(--border-weak);
   background: color-mix(in srgb, var(--bg-base) 88%, transparent);
   backdrop-filter: blur(20px); z-index: 20;
@@ -341,7 +421,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 
 /* ---------- composer lane ---------- */
 .composer-lane {
-  flex: none; z-index: 20; padding: 0 12px calc(8px + env(safe-area-inset-bottom));
+  flex: none; z-index: 20; padding: 0 12px calc(8px + var(--safe-bottom));
   background: linear-gradient(to bottom, transparent, var(--bg-base) 18px);
   padding-top: 8px; border-top: 0.5px solid transparent;
 }
@@ -389,7 +469,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .foot-note { max-width: 720px; margin: 6px auto 0; text-align: center; color: var(--text-faint); font-size: 10px; letter-spacing: 0.02em; }
 
 #jump {
-  position: absolute; right: 14px; bottom: calc(96px + env(safe-area-inset-bottom));
+  position: absolute; right: 14px; bottom: calc(96px + var(--safe-bottom));
   width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center;
   background: var(--bg-layer-02); border: 0.5px solid var(--border-base);
   box-shadow: var(--elevation-raised); color: var(--text-muted); z-index: 15;
@@ -402,7 +482,7 @@ code, pre, kbd { font-family: var(--font-mono); }
   position: fixed; top: 0; bottom: 0; left: 0; width: min(86vw, 320px); z-index: 40;
   display: flex; flex-direction: column; gap: 10px;
   background: var(--bg-base); border-right: 0.5px solid var(--border-base);
-  padding: calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));
+  padding: calc(12px + var(--safe-top)) 10px calc(12px + var(--safe-bottom));
   transform: translateX(-102%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .drawer.open { transform: none; }
@@ -438,8 +518,10 @@ code, pre, kbd { font-family: var(--font-mono); }
 /* ---------- sheets (popovers, from the bottom) ---------- */
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  max-height: 86vh; display: flex; flex-direction: column; gap: 4px;
-  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  max-height: min(88dvh, calc(100dvh - var(--safe-top) - 8px));
+  display: flex; flex-direction: column; gap: 4px;
+  padding-inline: max(14px, var(--safe-left)) max(14px, var(--safe-right));
+  padding: 14px 14px calc(18px + var(--safe-bottom));
   background: var(--bg-layer-01); border-top: 0.5px solid var(--border-base);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   box-shadow: var(--elevation-popover);
@@ -448,7 +530,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .sheet.open { transform: none; }
 .sheet h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-strong); }
 .sheet .sub { margin: 0 0 8px; color: var(--text-muted); font-size: 12px; }
-.sheet-body { overflow-y: auto; min-height: 0; }
+.sheet-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 
 .option { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 9px; border-radius: var(--radius-md); border: 0.5px solid transparent; }
 .option:active { background: var(--bg-layer-02); }
@@ -481,7 +563,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 
 /* ---------- toast ---------- */
 #toast {
-  position: fixed; left: 50%; bottom: calc(104px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; bottom: calc(104px + var(--safe-bottom));
   transform: translate(-50%, 10px); z-index: 70; max-width: 86vw;
   padding: 8px 12px; border-radius: var(--radius-md);
   background: var(--bg-layer-02); border: 0.5px solid var(--border-base);
@@ -495,3 +577,108 @@ code, pre, kbd { font-family: var(--font-mono); }
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   .scroll { scroll-behavior: auto; }
 }
+
+/* ---------- usage ---------- */
+.usage-pill { flex: none; max-width: 42%; }
+.usage-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent); }
+.usage-dot.warn { background: var(--warning); }
+.usage-dot.full { background: var(--danger); }
+
+.meter-wrap { display: grid; gap: 7px; margin: 2px 0 14px; }
+.meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text-muted); }
+.meter-head b { color: var(--text-strong); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter {
+  height: 8px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in oklab, var(--text-base) 12%, transparent);
+}
+.meter-fill {
+  height: 100%; width: 0; border-radius: inherit; background: var(--accent);
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease;
+}
+.meter-fill.warn { background: var(--warning); }
+.meter-fill.full { background: var(--danger); }
+.meter-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--text-faint); font-size: 11px; }
+
+.spark { display: flex; align-items: flex-end; gap: 2px; height: 44px; margin: 4px 0 16px; }
+.spark span {
+  flex: 1; min-width: 2px; border-radius: 2px 2px 0 0;
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.spark span.active { background: var(--accent); }
+
+/* ---------- lists (mcp, skills) ---------- */
+.list { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 14px; }
+.list:empty::after {
+  content: "Nothing here yet."; color: var(--text-faint); font-size: 12.5px; padding: 8px 9px;
+}
+.row-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 9px;
+  border-radius: var(--radius-md);
+}
+.row-item:active { background: var(--bg-layer-02); }
+.row-item .grow { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.row-item .grow b { font-size: 13px; font-weight: 550; color: var(--text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-item .grow span { color: var(--text-faint); font-size: 11px; font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-item .x { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-muted); flex: none; }
+.row-item .x .icon { width: 14px; height: 14px; }
+.row-item .state { font-size: 10.5px; font-family: var(--font-mono); letter-spacing: 0.04em; padding: 2px 6px; border-radius: 999px; flex: none; }
+.row-item .state.ok { color: var(--accent-strong); background: var(--success-surface); }
+.row-item .state.bad { color: var(--danger); background: var(--danger-surface); }
+.row-item .state.pending { color: var(--text-faint); background: var(--bg-layer-02); }
+
+.switch { width: 38px; height: 22px; border-radius: 999px; background: var(--bg-layer-03); position: relative; flex: none; transition: background-color 0.15s ease; }
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--text-muted); transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.switch[aria-checked="true"] { background: var(--accent-dim); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); background: #06130a; }
+
+.browse-out {
+  margin: 12px 0 0; padding: 10px 12px; max-height: 46dvh; overflow: auto;
+  border: 0.5px solid var(--border-base); border-radius: var(--radius-md);
+  background: var(--bg-layer-02); color: var(--text-base);
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
+}
+
+/* tool calls in the timeline */
+.tool-row {
+  display: flex; align-items: center; gap: 8px; padding: 6px 0;
+  color: var(--text-muted); font-size: 12.5px;
+}
+.tool-row .icon { width: 14px; height: 14px; }
+.tool-row code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-base); }
+.tool-row .state { margin-left: auto; padding-left: 10px; color: var(--text-faint); font-size: 11px; }
+.tool-row[data-status="running"] .state { color: var(--accent); }
+.tool-row[data-status="failed"] .state { color: var(--danger); }
+
+/* ---------- device-derived behaviour ----------
+   The shell reports what the device is; these rules follow it instead of
+   assuming a phone. None of it is required — without the attributes the style is
+   exactly the default above. */
+:root {
+  --font-scale: 1;
+}
+:root[data-layout="wide"] .drawer {
+  width: 320px;
+}
+:root[data-layout="wide"] #messages { max-width: 760px; }
+:root[data-layout="wide"] .composer { max-width: 760px; }
+
+/* The platform's own reduced-motion judgement, before the media query. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+:root[data-motion="reduced"] .scroll { scroll-behavior: auto; }
+
+/* Battery saver is the platform asking for fewer redraws. */
+:root[data-power-save="true"] .composer,
+:root[data-power-save="true"] .titlebar { backdrop-filter: none; }
+:root[data-power-save="true"] .meter-fill { transition: none; }
+
+/* The user's font scale, applied to prose only so the chrome stays predictable. */
+:root[data-device="android"] .md { font-size: calc(14px * var(--font-scale)); }
+:root[data-device="android"] .msg.user .bubble { font-size: calc(14px * var(--font-scale)); }

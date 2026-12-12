@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'sh.tekucode.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'sh.tekucode.mobile'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ''
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            // Signed with the debug keystore for now; swap in a real one to ship.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // The PWA in ../../web is the single source of truth for the UI; it is copied
+    // into the APK as assets so the WebView loads it from the on-device server.
+    sourceSets {
+        main {
+            assets.srcDirs = ["$buildDir/generated/web", 'src/main/assets']
+        }
+    }
+}
+
+tasks.register('copyWeb', Copy) {
+    from("${rootDir}/../web") {
+        exclude '**/*.map'
+    }
+    into "$buildDir/generated/web/web"
+}
+
+preBuild.dependsOn(tasks.named('copyWeb'))
+
+dependencies {
+}

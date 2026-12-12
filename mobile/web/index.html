@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/Inter.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/shell.js"></script>
 </head>
 <body>
 
@@ -58,6 +59,12 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+  <symbol id="i-meter" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.4"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6z"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19V5.5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5S14.4 18.2 12 20.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15 4a4.5 4.5 0 0 0-3.7 6.9L4 18.2 5.8 20l7.3-7.3A4.5 4.5 0 1 0 18.7 6l-2.4 2.4-2.1-2.1z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M17 4l3 3M15 6l3 3"/></symbol>
 </svg>
 
 <div id="boot">
@@ -131,6 +138,10 @@
           <span class="pill-label" id="modelLabel">model</span>
           <svg class="icon pill-chev"><use href="#i-chev"/></svg>
         </button>
+        <button class="pill usage-pill" id="usageChip" type="button" aria-label="Usage">
+          <span class="usage-dot" id="usageDot"></span>
+          <span class="pill-label" id="usageChipLabel">—</span>
+        </button>
         <div class="composer-actions">
           <button class="send-btn" id="send" type="submit" aria-label="Send" disabled><svg class="icon"><use href="#i-up"/></svg></button>
           <button class="send-btn stop hidden" id="stop" type="button" aria-label="Stop"><svg class="icon"><use href="#i-stop"/></svg></button>
@@ -151,6 +162,10 @@
   <div class="chat-list" id="chatList"></div>
   <div class="drawer-foot">
     <div class="who" id="accountLabel">signed in</div>
+    <button id="openUsage" type="button"><svg class="icon"><use href="#i-meter"/></svg> Usage</button>
+    <button id="openMcp" type="button"><svg class="icon"><use href="#i-plug"/></svg> MCP servers</button>
+    <button id="openSkills" type="button"><svg class="icon"><use href="#i-book"/></svg> Skills</button>
+    <button id="openBrowse" type="button"><svg class="icon"><use href="#i-globe"/></svg> Open a page</button>
     <button id="installApp" type="button" class="hidden"><svg class="icon"><use href="#i-install"/></svg> Install app</button>
     <button id="openSettings" type="button"><svg class="icon"><use href="#i-settings"/></svg> Settings</button>
     <button id="openAbout" type="button"><svg class="icon"><use href="#i-phone"/></svg> About</button>
@@ -203,7 +218,84 @@
     <p id="aboutVersion" class="usage"></p>
     <div class="panel-row"><button class="btn" id="closeAbout" type="button">Close</button></div>
   </div>
-</section>
+</div>
+
+
+<!-- ============ usage sheet ============ -->
+<div class="sheet" id="usageSheet" aria-label="Usage">
+  <h3>Usage</h3>
+  <p class="sub">Today's allowance on your Freecode account.</p>
+  <div class="sheet-body" id="usageBody">
+    <div class="meter-wrap">
+      <div class="meter-head"><span id="usageTitle">Today</span><b id="usagePercent">—</b></div>
+      <div class="meter" role="progressbar" aria-labelledby="usageTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="meter-fill" id="usageFill"></div>
+      </div>
+      <div class="meter-foot"><span id="usageReset">—</span></div>
+    </div>
+    <div class="kv">
+      <div><dt>Messages</dt><dd id="usageMessages">—</dd></div>
+      <div><dt>Tokens</dt><dd id="usageTokens">—</dd></div>
+      <div><dt>Window</dt><dd id="usageWindow">—</dd></div>
+    </div>
+    <div class="spark" id="usageSpark" aria-label="Recent daily activity"></div>
+    <div class="panel-row"><button class="btn" id="closeUsage" type="button">Close</button><button class="btn primary" id="refreshUsage" type="button">Refresh</button></div>
+  </div>
+</div>
+
+<!-- ============ mcp sheet ============ -->
+<div class="sheet" id="mcpSheet" aria-label="MCP servers">
+  <h3>MCP servers</h3>
+  <p class="sub">Remote servers the model can call. Tools appear to it as <code>name__tool</code>.</p>
+  <div class="sheet-body">
+    <div id="mcpList" class="list"></div>
+    <div class="field">
+      <label for="mcpName">Add a server</label>
+      <input id="mcpName" placeholder="name (e.g. linear)" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="mcpUrl">URL</label>
+      <input id="mcpUrl" placeholder="https://mcp.example.com/mcp" inputmode="url" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="mcpAuth">Authorization header (optional)</label>
+      <input id="mcpAuth" placeholder="Bearer …" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="panel-row"><button class="btn" id="closeMcp" type="button">Close</button><button class="btn primary" id="addMcp" type="button">Add</button></div>
+  </div>
+</div>
+
+<!-- ============ skills sheet ============ -->
+<div class="sheet" id="skillsSheet" aria-label="Skills">
+  <h3>Skills</h3>
+  <p class="sub">Instruction files added to the system prompt when enabled.</p>
+  <div class="sheet-body">
+    <div id="skillList" class="list"></div>
+    <div class="field">
+      <label for="skillText">Add a skill</label>
+      <textarea id="skillText" rows="5" placeholder="---&#10;name: my-skill&#10;description: what it is for&#10;---&#10;Instructions…" spellcheck="false"></textarea>
+    </div>
+    <div class="panel-row"><button class="btn" id="closeSkills" type="button">Close</button><button class="btn primary" id="addSkill" type="button">Save</button></div>
+  </div>
+</div>
+
+<!-- ============ browse sheet ============ -->
+<div class="sheet" id="browseSheet" aria-label="Open a page">
+  <h3>Open a page</h3>
+  <p class="sub">Read a URL as text, or show it here.</p>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="browseUrl">URL</label>
+      <input id="browseUrl" placeholder="https://" inputmode="url" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="panel-row three">
+      <button class="btn" id="closeBrowse" type="button">Close</button>
+      <button class="btn" id="browseShow" type="button">Show</button>
+      <button class="btn primary" id="browseRead" type="button">Read</button>
+    </div>
+    <pre class="browse-out hidden" id="browseOut"></pre>
+  </div>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 

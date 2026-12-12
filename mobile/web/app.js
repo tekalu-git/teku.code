@@ -3,7 +3,9 @@
  * phone, so there is no build step and no toolchain between the tap and the
  * request. Everything the UI needs lives in /api/* on loopback.
  */
-const $ = (selector, root = document) => root.querySelector(selector)
+import { bindSurfaces } from './surfaces.js'
+
+export const $ = (selector, root = document) => root.querySelector(selector)
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
 
 const LS = {
@@ -478,6 +480,7 @@ function messageNode(message) {
   wrap.dataset.id = message.id ?? ''
   wrap.innerHTML = `
     <div class="who"><svg class="mark"><use href="#mark"/></svg><span class="tag">TekuCode</span></div>
+    <div class="tool-slot"></div>
     <div class="thinking-slot"></div>
     <div class="md"></div>
     <div class="error-slot"></div>
@@ -510,6 +513,25 @@ function paintAssistantBody(wrap, message) {
 
   // Thinking is a row above the body, created only once there is something to
   // show; reasoning deltas can arrive after the first text frame.
+  const toolSlot = $('.tool-slot', wrap)
+  if (toolSlot) {
+    toolSlot.innerHTML = ''
+    for (const tool of message.tools || []) {
+      const row = document.createElement('div')
+      row.className = 'tool-row'
+      row.dataset.status = tool.status || 'done'
+      const label = tool.name.startsWith('browse') ? 'read a page' : tool.name.replace(/__/g, ' · ')
+      row.innerHTML = `<svg class="icon"><use href="${tool.name.startsWith('browse') ? '#i-globe' : '#i-wrench'}"/></svg><code></code><span class="state"></span>`
+      // A tool call is one line: icon, what it touched, and where it got to.
+      $('code', row).textContent = label
+      const state = $('.state', row)
+      state.textContent =
+        tool.status === 'running' ? 'running' : tool.status === 'failed' ? 'failed' : tool.status === 'requested' ? 'calling' : 'done'
+      if (tool.detail) row.title = tool.detail
+      toolSlot.appendChild(row)
+    }
+  }
+
   const thinkingSlot = $('.thinking-slot', wrap)
   let thinking = $('.thinking', thinkingSlot)
   if (message.thinking && !thinking) {
@@ -803,7 +825,17 @@ async function runAssistant(chat) {
         } catch {
           continue
         }
-        if (event.type === 'text') {
+        if (event.type === 'tool') {
+          placeholder.tools = placeholder.tools || []
+          const existing = placeholder.tools.find((entry) => entry.name === event.name)
+          if (existing) {
+            existing.status = event.status
+            if (event.detail) existing.detail = event.detail
+          } else {
+            placeholder.tools.push({ name: event.name, status: event.status, detail: event.detail || '' })
+          }
+          schedulePaint()
+        } else if (event.type === 'text') {
           placeholder.content += event.text
           frame += 1
           if (frame % 2 === 0 || placeholder.content.length < 240) schedulePaint()
@@ -839,7 +871,7 @@ async function runAssistant(chat) {
   }
 }
 
-async function copyText(text, button) {
+export async function copyText(text, button) {
   try {
     await navigator.clipboard.writeText(text)
     if (button) {
@@ -884,12 +916,12 @@ function retryFrom(message) {
 
 /* ---------------------------------------------------------------------- sheets */
 
-function openSheet(id) {
+export function openSheet(id) {
   $$('.sheet').forEach((sheet) => sheet.classList.toggle('open', sheet.id === id))
   $('#scrim').classList.add('show')
 }
 
-function closeSheets() {
+export function closeSheets() {
   $$('.sheet').forEach((sheet) => sheet.classList.remove('open'))
   if (!$('#drawer').classList.contains('open')) $('#scrim').classList.remove('show')
 }
@@ -908,7 +940,7 @@ function closeDrawer() {
 /* --------------------------------------------------------------------- toast */
 
 let toastTimer
-function toast(message) {
+export function toast(message) {
   const el = $('#toast')
   el.textContent = message
   el.classList.add('show')
@@ -1031,6 +1063,17 @@ function bind() {
   window.visualViewport?.addEventListener('resize', () => {
     if (nearBottom()) scrollToBottom()
   })
+
+  const shell = window.tekuShell
+  if (shell && shell.onChange) {
+    shell.onChange((geometry, theme) => {
+      // A keyboard opening changes the usable height; keep the newest reply in view.
+      if (geometry && geometry.ime > 0 && nearBottom()) scrollToBottom()
+      if (theme && theme.dark !== undefined) {
+        document.documentElement.dataset.mode = theme.dark ? 'dark' : 'light'
+      }
+    })
+  }
 }
 
 /* ---------------------------------------------------------------------- sw */
@@ -1042,4 +1085,5 @@ if ('serviceWorker' in navigator) {
 }
 
 bind()
+bindSurfaces()
 boot()
