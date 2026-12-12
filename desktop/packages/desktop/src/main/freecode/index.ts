@@ -260,15 +260,38 @@ export async function beginLogin(): Promise<Login> {
   }
 }
 
+/**
+ * Consecutive polls that failed for a reason that is not the grant's own state.
+ *
+ * A device grant is polled every few seconds for minutes, and one failed request
+ * (a proxy, a sleeping laptop, a flaky Wi-Fi handoff) is not a failed sign-in.
+ * Only when the failures pile up is the user told something is wrong.
+ */
+let pollErrors = 0
+const POLL_ERROR_LIMIT = 5
+
 /** Poll the flow `beginLogin` started, and activate the provider once the device is approved. */
 export async function pollBeginLogin(): Promise<LoginPoll> {
   if (!flow) throw new Error("no_login_in_progress")
 
-  const result = await pollLogin(flow)
+  let result: Awaited<ReturnType<typeof pollLogin>>
+  try {
+    result = await pollLogin(flow)
+    pollErrors = 0
+  } catch (error) {
+    // Treated as "not yet", not as a defect: throwing here crosses the rpc
+    // boundary as a defect and the UI can only say "IPC handler failed".
+    pollErrors += 1
+    if (pollErrors < POLL_ERROR_LIMIT) {
+      return { status: "waiting", intervalSeconds: flow.intervalSeconds }
+    }
+    return { status: "failed", error: message(error) }
+  }
 
   if (result.status !== "authenticated") return result
 
   flow = undefined
+  pollErrors = 0
   const next = await refresh()
 
   if (next.status !== "ready") {
