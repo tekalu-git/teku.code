@@ -1,0 +1,87 @@
+name: desktop-windows
+
+# Builds the Windows installer for the gated desktop app.
+#
+# Run it from the Actions tab, or publish a release and it attaches the .exe to
+# it. Nothing is signed: Windows will warn about an unknown publisher, which is
+# correct for a build nobody paid a certificate authority for.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # The monorepo resolves workspace packages through relative symlinks, so a
+      # plain install is all that is needed before anything can build.
+      - name: Install dependencies
+        working-directory: desktop
+        run: bun install --frozen-lockfile
+
+      # Builds the renderer and main bundles, and downloads the platform CLI
+      # binary into resources/ (the repo does not carry binaries).
+      - name: Build
+        working-directory: desktop
+        run: bun run --cwd packages/desktop build
+
+      - name: Package (unpacked)
+        working-directory: desktop/packages/desktop
+        run: bunx electron-builder --win --x64 --publish never --config electron-builder.config.ts --dir
+
+      # The gate URL is baked into the main bundle, so verify it before shipping
+      # rather than assuming: an ungated installer is exactly the failure this
+      # workflow exists to prevent.
+      - name: Verify the gate is compiled in
+        working-directory: desktop/packages/desktop
+        shell: pwsh
+        run: |
+          $hits = Select-String -Path "out/main/*.js" -Pattern "tekucode-gate.tekaluweb.workers.dev" -SimpleMatch
+          if (-not $hits) {
+            Write-Error "The gate URL is missing from the main bundle. Refusing to publish an ungated build."
+            exit 1
+          }
+          Write-Host "gate present in $($hits.Count) bundle(s)"
+
+      - name: Build installer
+        working-directory: desktop/packages/desktop
+        run: |
+          bun run script/copy-icons.ts
+          bunx electron-builder --win --x64 --publish never --config electron-builder.config.ts --prepackaged dist/win-unpacked
+
+      - name: Collect
+        working-directory: desktop/packages/desktop
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ../../../desktop-dist | Out-Null
+          $exe = Get-ChildItem dist -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "no installer produced"; exit 1 }
+          Copy-Item $exe.FullName "../../../desktop-dist/TekuCode-Setup-x64.exe"
+          Get-Item ../../../desktop-dist/TekuCode-Setup-x64.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tekucode-windows-installer
+          path: desktop-dist/TekuCode-Setup-x64.exe
+          retention-days: 30
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" desktop-dist/TekuCode-Setup-x64.exe --clobber
