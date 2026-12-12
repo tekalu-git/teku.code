@@ -271,6 +271,68 @@ async function addSkill() {
   }
 }
 
+/* ------------------------------------------------------------------ terminal */
+
+let termuxState = null
+
+/**
+ * Which shell the model gets. Termux is the good one — a real Linux — but only
+ * the F-Droid build can take commands, so the status says which is which.
+ */
+async function loadEngine() {
+  const title = $('#engineTitle')
+  const detail = $('#engineDetail')
+  const dot = $('#engineDot')
+  const action = $('#engineAction')
+  if (!title) return
+  try {
+    termuxState = await api.json('/api/termux')
+  } catch {
+    termuxState = null
+  }
+  const state = termuxState || {}
+  action.hidden = false
+
+  if (state.ready) {
+    dot.className = 'engine-dot ok'
+    title.textContent = 'Termux'
+    detail.textContent = 'Linux, bash, git, node, npm and pkg install.'
+    action.hidden = true
+    return
+  }
+  if (state.playBuild) {
+    dot.className = 'engine-dot warn'
+    title.textContent = 'Built-in shell'
+    detail.textContent = 'Your Termux is the Google Play build, which cannot run commands for other apps. Install the F-Droid build for a full Linux.'
+    action.textContent = 'Get Termux'
+    action.dataset.act = 'install'
+    return
+  }
+  if (state.installed && !state.permission) {
+    dot.className = 'engine-dot warn'
+    title.textContent = 'Termux needs permission'
+    detail.textContent = 'Allow “Run commands in Termux environment” for TekuCode.'
+    action.textContent = 'Allow'
+    action.dataset.act = 'permissions'
+    return
+  }
+  dot.className = 'engine-dot'
+  title.textContent = 'Built-in shell'
+  detail.textContent = 'toybox and a workspace. Install Termux for a full Linux.'
+  action.textContent = 'Get Termux'
+  action.dataset.act = 'install'
+}
+
+async function engineAction() {
+  const what = $('#engineAction').dataset.act || ''
+  try {
+    await api.json('/api/termux/open', { method: 'POST', body: JSON.stringify({ what }) })
+    if (what === 'permissions') toast('Grant “Run commands in Termux environment”, then reopen settings')
+  } catch (error) {
+    toast(error.message)
+  }
+}
+
 /* -------------------------------------------------------------------- search */
 
 async function runSearch() {
@@ -367,6 +429,7 @@ export function openBrowseSheet() {
 /** Called by the shell when the settings sheet opens, and when it saves. */
 export function openSearchSettings() {
   loadSearchKey()
+  loadEngine()
 }
 
 export { saveSearchKey }
@@ -387,6 +450,7 @@ export function bindSurfaces() {
 
   on('#openBrowse', openBrowseSheet)
   on('#closeBrowse', closeSheets)
+  on('#engineAction', engineAction)
   on('#browseRead', browseRead)
   on('#searchRun', runSearch)
 

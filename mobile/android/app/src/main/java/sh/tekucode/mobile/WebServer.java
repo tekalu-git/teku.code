@@ -411,6 +411,33 @@ public final class WebServer {
             return;
         }
 
+        if (path.equals("/api/termux") && method.equals("GET")) {
+            sendJson(output, 200, Termux.status(context), false);
+            return;
+        }
+
+        if (path.equals("/api/termux/open") && method.equals("POST")) {
+            JSONObject body = new JSONObject(new String(request.body, StandardCharsets.UTF_8));
+            String what = body.optString("what", "");
+            if ("install".equals(what)) Termux.openInstallPage(context);
+            else if ("permissions".equals(what)) Termux.openPermissionSettings(context);
+            else Termux.openTermux(context);
+            sendJson(output, 200, new JSONObject().put("ok", true), false);
+            return;
+        }
+
+        if (path.equals("/api/termux/setup") && method.equals("POST")) {
+            try {
+                Termux.Result result = Termux.run(context, Termux.SETUP_SCRIPT, 300_000);
+                sendJson(output, 200, new JSONObject()
+                        .put("ok", result.ok())
+                        .put("text", result.text()), false);
+            } catch (Exception failure) {
+                sendJson(output, 400, error("termux_setup_failed", String.valueOf(failure.getMessage())), false);
+            }
+            return;
+        }
+
         if (path.equals("/api/tool") && method.equals("POST")) {
             handleTool(request, output);
             return;

@@ -97,42 +97,29 @@ the timeline as one line, with what it touched and whether it finished.
 
 ## The terminal
 
-A real shell, with two platform limits that shaped it — both found by testing on
-the device rather than assumed:
+Two engines, chosen at runtime:
 
-**An app cannot execute a file it wrote.** Since Android 10, `execve` on
-`app_data_file` returns EACCES for the app itself (`run-as` succeeds, which is a
-misleading way to discover this). So helpers are shell *functions* sourced from
-`~/bin/env.sh`, not scripts with a shebang: a function is read by a running
-shell, which is allowed.
+**Termux (preferred).** This is Termux's own documented integration, not a
+shell-out: the app posts an intent to `com.termux.app.RunCommandService` with a
+`PendingIntent`, Termux runs the command in its own userland, and the result
+comes back as stdout, stderr and an exit code. That is a *real* Linux — bash,
+coreutils, `pkg install nodejs git python tmux` — and it works precisely because
+Termux is an old-target SDK app whose binaries live in its own data directory.
+An app cannot do either of those things itself.
 
-**A static musl binary cannot run in an app at all.** BusyBox ships as static-PIE
-and its startup issues `rseq`, which the app's seccomp filter kills with SIGSYS
-(exit 159). That was verified with three different BusyBox builds and three ABIs.
-The rule generalises: any downloaded musl tool dies the same way.
+Requirements, both surfaced in Settings rather than assumed:
 
-So the userland is the one Android already provides — **toybox**, about 210
-applets that are bionic and therefore run: `ls`, `grep`, `sed`, `find`, `tar`,
-`gzip`, `xz`, `patch`, `diff`, `vi`, `nc`, `sha256sum`, `base64`, `xargs`,
-`readelf`, `nc`. There is no `awk` and no `wget` in it.
+1. Termux from **F-Droid** (or GitHub releases). The **Google Play** build does
+   not declare `com.termux.permission.RUN_COMMAND` — it is stripped, by policy —
+   so it can never accept commands. The app detects this specifically and says
+   so, instead of failing obscurely.
+2. `com.termux.permission.RUN_COMMAND` granted to TekuCode, and
+   `allow-external-apps=true` in Termux's `~/.termux/termux.properties`
+   (the Setup button runs both, and prints the command so it can be pasted by
+   hand).
 
-The gaps are covered by the app:
-
-| Shell function | What it does |
-|---|---|
-| `wget URL [-O path]` | downloads through the app's HTTP stack, because Android gives a shell no `/etc/resolv.conf` and an app cannot create one |
-| `curl URL` | same |
-| `install-tool URL [name]` | saves a *shell script* to `~/bin`; refuses binaries and says why |
-
-Everything else is a normal shell: one persistent `sh`, framed by a sentinel so
-each call returns its own output and exit code, with `cd` persisting between
-calls. The working directory starts in `~/work`.
-
-What this means in practice: the model can read and write files, fetch URLs,
-parse with `sed`/`cut`/`tr`, unpack archives, hash things, and write shell
-scripts to automate all of it. It cannot `apt install`, and it cannot run a
-downloaded binary. That is the platform, not a shortcut — root or Termux would be
-needed for more, and neither is a dependency worth carrying.
+**Built-in shell (fallback).** Always present, useful on its own, and the only
+option when Termux is absent or unusable. See the limits below.
 
 ## What the terminal can and cannot do
 

@@ -862,3 +862,17 @@ code, pre, kbd { font-family: var(--font-mono); }
    dimmer default, which is invisible on a dark tonal surface. */
 .field input::placeholder,
 .field textarea::placeholder { color: var(--text-muted); opacity: 1; }
+
+/* ---------- terminal engine row (settings) ---------- */
+.engine {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: var(--shape-md, 10px);
+  background: var(--bg-layer-02); border: 0.5px solid var(--border-weak);
+}
+.engine-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-muted); }
+.engine-dot.ok { background: var(--accent); }
+.engine-dot.warn { background: var(--warning); }
+.engine-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.engine-text b { font-size: 13px; font-weight: 550; color: var(--text-base); }
+.engine-text span { font-size: 11.5px; color: var(--text-muted); line-height: 1.4; }
+.engine .btn { min-height: 30px; padding-inline: 12px; font-size: 12px; }

@@ -306,7 +306,7 @@ public final class Chat {
             body.put("model", model);
             body.put("max_tokens", maxTokens);
             body.put("messages", messages);
-            body.put("system", systemPrompt(skills, custom));
+            body.put("system", systemPrompt(context, skills, custom));
             body.put("stream", true);
             JSONArray tools = tools(mcp);
             if (tools.length() > 0) body.put("tools", tools);
@@ -390,6 +390,22 @@ public final class Chat {
         sink.frame(new JSONObject().put("type", "done"));
     }
 
+    /**
+     * Which shell the model gets.
+     *
+     * Termux when it is installed and permitted: a real Linux with node, npm,
+     * git and a package manager. Otherwise the app's own toybox shell, which is
+     * always there but has no package manager.
+     */
+    private static String runTerminal(android.content.Context context, String command) throws Exception {
+        String text = command == null ? "" : command.trim();
+        if (text.isEmpty()) throw new IllegalArgumentException("a command is required");
+        if (Termux.installed(context) && Termux.hasPermission(context)) {
+            return Termux.run(context, text).text();
+        }
+        return Terminal.run(context, text);
+    }
+
     private static final java.util.Map<android.content.Context, Toolbox> TOOLBOXES =
             new java.util.WeakHashMap<>();
 
@@ -404,9 +420,16 @@ public final class Chat {
     }
 
     /** The system prompt, with every enabled skill appended. */
-    private static String systemPrompt(Skills skills, String custom) {
+    private static String systemPrompt(android.content.Context context, Skills skills, String custom) {
         StringBuilder system = new StringBuilder(BASE_SYSTEM);
-        system.append("\n\nThe shell's working directory is ").append(Terminal.cwd()).append('.');
+        if (Termux.installed(context) && Termux.hasPermission(context)) {
+            system.append("\n\nThe `terminal` tool runs in Termux: a full Linux userland with bash, "
+                    + "coreutils, git, node, npm, python and `pkg install` for more. Files you create persist "
+                    + "in Termux's home (~). This is a real machine, so build and run things, do not just "
+                    + "describe them.");
+        } else {
+            system.append("\n\nThe shell's working directory is ").append(Terminal.cwd()).append('.');
+        }
         if (!custom.isEmpty()) system.append("\n\nThe user's own instructions:\n").append(custom);
         try {
             String skillPrompt = skills.prompt();

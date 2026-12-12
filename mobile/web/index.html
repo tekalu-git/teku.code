@@ -187,6 +187,18 @@
   <p class="sub">Stored in this browser on this phone.</p>
   <div class="sheet-body">
     <div class="field">
+      <label>Terminal</label>
+      <div class="engine" id="engineRow">
+        <span class="engine-dot" id="engineDot"></span>
+        <div class="engine-text">
+          <b id="engineTitle">Checking…</b>
+          <span id="engineDetail">looking for Termux</span>
+        </div>
+        <button class="btn" id="engineAction" type="button" hidden>Fix</button>
+      </div>
+    </div>
+
+    <div class="field">
       <label for="exaKey">Exa API key (optional)</label>
       <input id="exaKey" type="password" placeholder="leave blank — search is free" autocomplete="off" spellcheck="false">
       <span class="hint" id="exaHint">Search is on: the free Exa server needs no key. A key only raises the result budget.</span>
