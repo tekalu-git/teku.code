@@ -3,7 +3,7 @@
  * phone, so there is no build step and no toolchain between the tap and the
  * request. Everything the UI needs lives in /api/* on loopback.
  */
-import { bindSurfaces } from './surfaces.js'
+import { bindSurfaces, openSearchSettings, saveSearchKey } from './surfaces.js'
 
 export const $ = (selector, root = document) => root.querySelector(selector)
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
@@ -490,6 +490,23 @@ function messageNode(message) {
   return wrap
 }
 
+/** What a tool call reads as in the timeline, and its icon. */
+function describeTool(name) {
+  const built = {
+    browse: { label: 'read a page', icon: '#i-globe' },
+    add_skill: { label: 'saved a skill', icon: '#i-book' },
+    add_mcp_server: { label: 'connected a server', icon: '#i-plug' },
+    list_capabilities: { label: 'checked its tools', icon: '#i-wrench' },
+  }
+  if (built[name]) return built[name]
+  // An MCP tool is addressed as server__tool.
+  if (name.includes('__')) {
+    const [server, tool] = name.split('__')
+    return { label: `${server} · ${tool.replace(/_/g, ' ')}`, icon: '#i-plug' }
+  }
+  return { label: name.replace(/_/g, ' '), icon: '#i-wrench' }
+}
+
 /** Paint the markdown body, thinking row, error panel and usage line for one assistant node. */
 function paintAssistantBody(wrap, message) {
   const body = $('.md', wrap)
@@ -520,8 +537,8 @@ function paintAssistantBody(wrap, message) {
       const row = document.createElement('div')
       row.className = 'tool-row'
       row.dataset.status = tool.status || 'done'
-      const label = tool.name.startsWith('browse') ? 'read a page' : tool.name.replace(/__/g, ' · ')
-      row.innerHTML = `<svg class="icon"><use href="${tool.name.startsWith('browse') ? '#i-globe' : '#i-wrench'}"/></svg><code></code><span class="state"></span>`
+      const { label, icon } = describeTool(tool.name)
+      row.innerHTML = `<svg class="icon"><use href="${icon}"/></svg><code></code><span class="state"></span>`
       // A tool call is one line: icon, what it touched, and where it got to.
       $('code', row).textContent = label
       const state = $('.state', row)
@@ -953,6 +970,7 @@ export function toast(message) {
 function openSettings() {
   $('#systemPrompt').value = state.settings.system
   $('#maxTokens').value = state.settings.maxTokens
+  openSearchSettings()
   paintModel()
   openSheet('settingsSheet')
   closeDrawer()
@@ -964,6 +982,7 @@ function saveSettings() {
   state.settings.maxTokens = Number.isFinite(tokens) ? Math.min(32000, Math.max(256, Math.trunc(tokens))) : 8192
   localStorage.setItem(LS.system, state.settings.system)
   localStorage.setItem(LS.maxTokens, String(state.settings.maxTokens))
+  saveSearchKey().catch(() => {})
   closeSheets()
   toast('Saved')
 }

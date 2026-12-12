@@ -165,7 +165,7 @@
     <button id="openUsage" type="button"><svg class="icon"><use href="#i-meter"/></svg> Usage</button>
     <button id="openMcp" type="button"><svg class="icon"><use href="#i-plug"/></svg> MCP servers</button>
     <button id="openSkills" type="button"><svg class="icon"><use href="#i-book"/></svg> Skills</button>
-    <button id="openBrowse" type="button"><svg class="icon"><use href="#i-globe"/></svg> Open a page</button>
+    <button id="openBrowse" type="button"><svg class="icon"><use href="#i-globe"/></svg> Search &amp; pages</button>
     <button id="installApp" type="button" class="hidden"><svg class="icon"><use href="#i-install"/></svg> Install app</button>
     <button id="openSettings" type="button"><svg class="icon"><use href="#i-settings"/></svg> Settings</button>
     <button id="openAbout" type="button"><svg class="icon"><use href="#i-phone"/></svg> About</button>
@@ -185,6 +185,11 @@
   <h3>Settings</h3>
   <p class="sub">Stored in this browser on this phone.</p>
   <div class="sheet-body">
+    <div class="field">
+      <label for="exaKey">Exa API key (optional)</label>
+      <input id="exaKey" type="password" placeholder="leave blank — search is free" autocomplete="off" spellcheck="false">
+      <span class="hint" id="exaHint">Search is on: the free Exa server needs no key. A key only raises the result budget.</span>
+    </div>
     <div class="field">
       <label for="systemPrompt">Custom instructions</label>
       <textarea id="systemPrompt" rows="4" placeholder="Tone, rules, context — sent as the system prompt."></textarea>
@@ -280,18 +285,22 @@
 </div>
 
 <!-- ============ browse sheet ============ -->
-<div class="sheet" id="browseSheet" aria-label="Open a page">
-  <h3>Open a page</h3>
-  <p class="sub">Read a URL as text, or show it here.</p>
+<div class="sheet" id="browseSheet" aria-label="Search and pages">
+  <h3>Search &amp; pages</h3>
+  <p class="sub">Exa search, or read one URL as text.</p>
   <div class="sheet-body">
+    <div class="field">
+      <label for="searchQuery">Search</label>
+      <input id="searchQuery" placeholder="what are you looking for?" autocomplete="off">
+    </div>
     <div class="field">
       <label for="browseUrl">URL</label>
       <input id="browseUrl" placeholder="https://" inputmode="url" autocomplete="off" spellcheck="false">
     </div>
     <div class="panel-row three">
       <button class="btn" id="closeBrowse" type="button">Close</button>
-      <button class="btn" id="browseShow" type="button">Show</button>
-      <button class="btn primary" id="browseRead" type="button">Read</button>
+      <button class="btn" id="searchRun" type="button">Search</button>
+      <button class="btn primary" id="browseRead" type="button">Read URL</button>
     </div>
     <pre class="browse-out hidden" id="browseOut"></pre>
   </div>

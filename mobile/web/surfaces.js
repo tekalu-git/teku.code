@@ -4,7 +4,7 @@
  * the timeline and the composer, this handles the surfaces behind the drawer and
  * the usage chip that sits in the composer.
  */
-import { $, toast, openSheet, closeSheets, copyText } from './app.js'
+import { $, toast, openSheet, closeSheets } from './app.js'
 
 const api = {
   async json(path, options = {}) {
@@ -32,7 +32,12 @@ let skills = []
 /** Bind a handler so that a failure surfaces instead of looking like a dead button. */
 function on(selector, handler) {
   const element = $(selector)
-  if (!element) return
+  // A surface can be dropped from the markup without the binding list knowing;
+  // a missing element must never take the whole shell down with it.
+  if (!element) {
+    console.warn('[surfaces] missing element', selector)
+    return
+  }
   element.addEventListener('click', async (event) => {
     try {
       await handler(event)
@@ -266,6 +271,53 @@ async function addSkill() {
   }
 }
 
+/* -------------------------------------------------------------------- search */
+
+async function runSearch() {
+  const query = $('#searchQuery').value.trim()
+  if (!query) return
+  const out = $('#browseOut')
+  out.classList.remove('hidden')
+  out.textContent = 'searching…'
+  try {
+    const result = await api.json('/api/search', { method: 'POST', body: JSON.stringify({ query }) })
+    out.textContent = result.text || 'No results.'
+  } catch (error) {
+    out.textContent = error.message
+  }
+}
+
+async function loadSearchKey() {
+  try {
+    const data = await api.json('/api/search-key')
+    const hint = $('#exaHint')
+    if (data.keyed) {
+      hint.textContent = `Using your Exa key (${data.hint}); search is free without one. Leave blank to keep it.`
+      $('#exaKey').placeholder = data.hint || 'exa-…'
+    } else {
+      hint.textContent = 'Search is on: the free Exa server needs no key. A key only raises the result budget.'
+    }
+  } catch {
+    // the hint is advisory
+  }
+}
+
+async function saveSearchKey() {
+  const value = $('#exaKey').value.trim()
+  if (!value) {
+    await loadSearchKey()
+    return
+  }
+  try {
+    await api.json('/api/search-key', { method: 'POST', body: JSON.stringify({ key: value }) })
+    $('#exaKey').value = ''
+    await loadSearchKey()
+    toast('Search key saved')
+  } catch (error) {
+    toast(error.message)
+  }
+}
+
 /* -------------------------------------------------------------------- browse */
 
 async function browseRead() {
@@ -312,6 +364,13 @@ export function openBrowseSheet() {
   $('#browseOut').classList.add('hidden')
 }
 
+/** Called by the shell when the settings sheet opens, and when it saves. */
+export function openSearchSettings() {
+  loadSearchKey()
+}
+
+export { saveSearchKey }
+
 export function bindSurfaces() {
   on('#usageChip', openUsage)
   on('#openUsage', openUsage)
@@ -329,7 +388,7 @@ export function bindSurfaces() {
   on('#openBrowse', openBrowseSheet)
   on('#closeBrowse', closeSheets)
   on('#browseRead', browseRead)
-  on('#browseShow', browseShow)
+  on('#searchRun', runSearch)
 
   refreshUsage()
   window.setInterval(() => refreshUsage(), 120000)

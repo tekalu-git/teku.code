@@ -682,3 +682,5 @@ code, pre, kbd { font-family: var(--font-mono); }
 /* The user's font scale, applied to prose only so the chrome stays predictable. */
 :root[data-device="android"] .md { font-size: calc(14px * var(--font-scale)); }
 :root[data-device="android"] .msg.user .bubble { font-size: calc(14px * var(--font-scale)); }
+
+.hint { color: var(--text-faint); font-size: 11.5px; line-height: 1.45; }

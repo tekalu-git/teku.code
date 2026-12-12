@@ -18,6 +18,7 @@ android/
     Mcp.java            remote MCP servers over Streamable HTTP
     Skills.java         instruction files, seeded and user-editable
     Browser.java        a page reader for the model
+    Search.java         Exa search, free, through its hosted MCP server
     Usage.java          today's allowance
   app/src/main/assets/skills/    the bundled skills (copied out on first run)
   app/src/main/res/              icons from the desktop app's own mark
@@ -66,10 +67,28 @@ All of it is pushed over `window.__tekuInsets` / `__tekuTheme` / `__tekuDevice`
 
 ## Tools the model can call
 
-`browse` is built in: it fetches a URL, strips the chrome, keeps the headings and
-returns readable text under a length cap. MCP servers are spoken to directly over
-Streamable HTTP — `initialize`, `notifications/initialized`, `tools/list`,
-`tools/call` — and their tools are offered to the model as `server__tool`.
+Built in, always available:
+
+| Tool | What it does |
+|---|---|
+| `search` | Exa web search. Free — it uses Exa's hosted MCP server at `mcp.exa.ai/mcp`, which needs no account and no key. |
+| `fetch` | Exa page text for one or more URLs, when an excerpt is not enough. |
+| `browse` | Fetches a URL locally, strips the chrome, keeps the headings. |
+| `add_skill` | Saves a skill file and enables it, so the model can teach itself a workflow. |
+| `add_mcp_server` | Connects a remote MCP server and handshakes it immediately. |
+| `list_capabilities` | Lists the installed skills and servers. |
+
+Search is a first-class tool rather than an MCP server the user has to add: it is
+always present and never needs setup. If a key is supplied in Settings the paid
+REST endpoint is used instead, for a larger result budget — a bad key falls back
+to the free server rather than failing.
+
+`add_skill` and `add_mcp_server` rebuild the tool list on every round, so what the
+model adds takes effect in the same conversation, not the next one.
+
+User-added MCP servers are spoken to directly over Streamable HTTP —
+`initialize`, `notifications/initialized`, `tools/list`, `tools/call` — and their
+tools are offered to the model as `server__tool`.
 
 A turn may run up to six tool rounds before it must answer. Every call shows in
 the timeline as one line, with what it touched and whether it finished.

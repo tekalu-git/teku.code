@@ -7,7 +7,7 @@
  *
  * API calls are never cached or intercepted.
  */
-const VERSION = 'teku-mobile-v5'
+const VERSION = 'teku-mobile-v6'
 const SHELL = ['/', '/style.css', '/app.js', '/surfaces.js', '/shell.js', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {

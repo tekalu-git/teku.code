@@ -257,7 +257,10 @@ public final class WebServer {
         StringBuilder head = new StringBuilder("HTTP/1.1 200 OK\r\n");
         head.append("content-type: ").append(contentType(path)).append("\r\n");
         head.append("content-length: ").append(body.length).append("\r\n");
-        head.append("cache-control: ").append(html ? "no-store" : "public, max-age=3600").append("\r\n");
+        // The assets ship inside this APK and the server is on this device, so a
+        // cache buys nothing and actively hurts: a stale app.js outlives an
+        // update. Everything is no-store.
+        head.append("cache-control: no-store\r\n");
         head.append("x-content-type-options: nosniff\r\n");
         head.append("referrer-policy: no-referrer\r\n");
         if (html) {
@@ -368,6 +371,36 @@ public final class WebServer {
                 } else {
                     sendJson(output, 502, error("models_failed", auth.code), false);
                 }
+            }
+            return;
+        }
+
+        if (path.equals("/api/search-key") && method.equals("GET")) {
+            JSONObject body = new JSONObject();
+            body.put("configured", Search.configured(context));
+            body.put("keyed", Search.hasKey(context));
+            body.put("hint", Search.hasKey(context) ? masked(Search.key(context)) : "");
+            sendJson(output, 200, body, false);
+            return;
+        }
+
+        if (path.equals("/api/search-key") && method.equals("POST")) {
+            JSONObject body = new JSONObject(new String(request.body, StandardCharsets.UTF_8));
+            Search.setKey(context, body.optString("key", ""));
+            sendJson(output, 200, new JSONObject().put("ok", true)
+                    .put("configured", Search.configured(context)), false);
+            return;
+        }
+
+        if (path.equals("/api/search") && method.equals("POST")) {
+            JSONObject body = new JSONObject(new String(request.body, StandardCharsets.UTF_8));
+            try {
+                String text = Search.run(context, body.optString("query", ""),
+                        body.optString("objective", ""), body.optInt("results", 5),
+                        body.optString("freshness", ""));
+                sendJson(output, 200, new JSONObject().put("ok", true).put("text", text), false);
+            } catch (Exception failure) {
+                sendJson(output, 400, error("search_failed", String.valueOf(failure.getMessage())), false);
             }
             return;
         }
@@ -533,7 +566,7 @@ public final class WebServer {
         output.flush();
 
         try {
-            Chat.run(freecode, mcp, skills, input, frame -> {
+            Chat.run(context, freecode, mcp, skills, input, frame -> {
                 output.write(("data: " + frame + "\n\n").getBytes(StandardCharsets.UTF_8));
                 output.flush();
             });
@@ -680,6 +713,12 @@ public final class WebServer {
     }
 
     // ------------------------------------------------------------------ replies
+
+    /** Last four characters only, so the sheet can show which key is set. */
+    private static String masked(String value) {
+        if (value == null || value.length() < 8) return "";
+        return "…" + value.substring(value.length() - 4);
+    }
 
     private static JSONObject error(String code, String message) {
         try {

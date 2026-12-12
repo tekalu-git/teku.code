@@ -32,8 +32,14 @@ public final class Chat {
     private static final String BASE_SYSTEM =
             "You are TekuCode, running inside the user's phone. Answer in Markdown, and fence code with its language. "
                     + "Be direct and concrete; a tablet-sized screen means short paragraphs and tight lists. "
-                    + "You have a `browse` tool that reads a web page as text, and any tools the user's MCP servers expose; "
-                    + "call one when the answer depends on live information rather than memory.";
+                    + "You have `search` (Exa web search, free, no key needed), `fetch` (Exa page text) and "
+                    + "`browse` (read one page locally), plus any tools the "
+                    + "user's MCP servers expose. Search first when a question depends on live or recent information; "
+                    + "browse a result when you need more than its excerpt. "
+                    + "You can also extend yourself: `add_skill` saves a reusable instruction file, and "
+                    + "`add_mcp_server` connects a remote MCP server whose tools become yours on the next turn. "
+                    + "Use them when the user asks you to remember a way of working or to hook up a service, "
+                    + "and use `list_capabilities` to see what is already installed first.";
 
     private Chat() {}
 
@@ -53,13 +59,173 @@ public final class Chat {
                         .put("required", required));
     }
 
+    private static JSONObject fetchTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("urls", new JSONObject()
+                .put("type", "string")
+                .put("description", "One URL, or several separated by commas or spaces."));
+        return new JSONObject()
+                .put("name", "fetch")
+                .put("description", "Read the full text of one or more pages through Exa. Heavier than `browse`, "
+                        + "and better at scripted pages.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("urls")));
+    }
+
+    private static JSONObject searchTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("query", new JSONObject()
+                .put("type", "string")
+                .put("description", "What to search for, in words. Be specific; this is not a URL."));
+        properties.put("objective", new JSONObject()
+                .put("type", "string")
+                .put("description", "What the answer needs to establish, in one sentence. Exa ranks against "
+                        + "this, so it is worth writing well."));
+        properties.put("results", new JSONObject()
+                .put("type", "integer")
+                .put("description", "How many results, 1 to 8. Default 5."));
+        properties.put("freshness", new JSONObject()
+                .put("type", "string")
+                .put("enum", new JSONArray().put("day").put("week").put("month").put("year"))
+                .put("description", "Limit to recently published pages, when recency matters."));
+        return new JSONObject()
+                .put("name", "search")
+                .put("description", "Search the web through Exa. Returns titles, URLs and excerpts. Use for "
+                        + "anything that changes — releases, APIs, news, prices, docs you are unsure exist. "
+                        + "No setup or key is needed.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("query")));
+    }
+
+    private static JSONObject addSkillTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("name", new JSONObject()
+                .put("type", "string")
+                .put("description", "Short kebab-case identifier, e.g. code-review"));
+        properties.put("description", new JSONObject()
+                .put("type", "string")
+                .put("description", "One line saying when this skill applies"));
+        properties.put("instructions", new JSONObject()
+                .put("type", "string")
+                .put("description", "The skill body: how to do the work, in Markdown. Written for a future "
+                        + "conversation that has none of this context."));
+        return new JSONObject()
+                .put("name", "add_skill")
+                .put("description", "Save a reusable instruction file. It is enabled immediately and added to the "
+                        + "system prompt of every later turn. Use when the user says to remember a way of working.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("name").put("instructions")));
+    }
+
+    private static JSONObject addMcpTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("name", new JSONObject()
+                .put("type", "string")
+                .put("description", "Short name for the server; its tools are addressed as name__tool"));
+        properties.put("url", new JSONObject()
+                .put("type", "string")
+                .put("description", "The server's Streamable HTTP endpoint, including https://"));
+        properties.put("authorization", new JSONObject()
+                .put("type", "string")
+                .put("description", "Optional Authorization header value, for example Bearer abc123"));
+        return new JSONObject()
+                .put("name", "add_mcp_server")
+                .put("description", "Connect a remote MCP server. It is handshaken immediately so the tools it "
+                        + "exposes are listed in the reply; they become callable on the next turn.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("name").put("url")));
+    }
+
+    private static JSONObject listCapabilitiesTool() throws Exception {
+        return new JSONObject()
+                .put("name", "list_capabilities")
+                .put("description", "List the installed skills and MCP servers, and whether each is enabled or "
+                        + "reachable.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", new JSONObject()));
+    }
+
+    /** The `add_skill` call: name + description + instructions become a frontmatter file. */
+    private static String runAddSkill(Skills skills, JSONObject input) throws Exception {
+        String name = input.optString("name", "").trim();
+        String instructions = input.optString("instructions", "").trim();
+        if (name.isEmpty()) throw new IllegalArgumentException("a name is required");
+        if (instructions.isEmpty()) throw new IllegalArgumentException("instructions are required");
+        String description = input.optString("description", "").trim();
+        String document = "---\nname: " + name + "\n"
+                + (description.isEmpty() ? "" : "description: " + description + "\n")
+                + "---\n" + instructions + "\n";
+        String saved = skills.save(document, name);
+        return "Saved and enabled the skill \"" + saved + "\". It is in the system prompt from the next turn on.";
+    }
+
+    /** The `add_mcp_server` call: persist, then handshake so the reply can name its tools. */
+    private static String runAddMcp(Mcp mcp, JSONObject input) throws Exception {
+        String name = input.optString("name", "").trim();
+        String url = input.optString("url", "").trim();
+        if (name.isEmpty() || url.isEmpty()) throw new IllegalArgumentException("a name and a url are required");
+        String authorization = input.optString("authorization", "").trim();
+        JSONObject headers = new JSONObject();
+        if (!authorization.isEmpty()) headers.put("authorization", authorization);
+        mcp.add(name, url, headers);
+
+        try {
+            JSONObject result = mcp.test(name);
+            JSONArray tools = result.optJSONArray("tools");
+            int count = tools == null ? 0 : tools.length();
+            StringBuilder names = new StringBuilder();
+            for (int index = 0; index < count; index++) {
+                if (index > 0) names.append(", ");
+                names.append(name).append("__").append(tools.optJSONObject(index).optString("name"));
+            }
+            return count == 0
+                    ? "Connected \"" + name + "\" but it exposes no tools."
+                    : "Connected \"" + name + "\" with " + count + " tool" + (count == 1 ? "" : "s") + ": " + names;
+        } catch (Exception error) {
+            // Saved either way: the server may be reachable later, and the UI shows it.
+            return "Saved \"" + name + "\" but the handshake failed: " + error.getMessage()
+                    + ". It will be retried on the next turn.";
+        }
+    }
+
+    private static String runListCapabilities(Mcp mcp, Skills skills) throws Exception {
+        StringBuilder out = new StringBuilder();
+        JSONArray installed = skills.list();
+        out.append("Skills (\n").append(installed.length()).append("):\n");
+        for (int index = 0; index < installed.length(); index++) {
+            JSONObject skill = installed.getJSONObject(index);
+            out.append("- ").append(skill.optString("name"));
+            if (skill.optBoolean("enabled", false)) out.append(" [enabled]");
+            String description = skill.optString("description", "");
+            if (!description.isEmpty()) out.append(" — ").append(description);
+            out.append('\n');
+        }
+        JSONArray servers = mcp.list();
+        out.append("\nMCP servers (").append(servers.length()).append("):\n");
+        for (int index = 0; index < servers.length(); index++) {
+            JSONObject server = servers.getJSONObject(index);
+            out.append("- ").append(server.optString("name")).append(" — ").append(server.optString("url")).append('\n');
+        }
+        return out.toString();
+    }
+
     /**
      * Run the turn.
      *
      * @param input the UI's `{model, messages, system, maxTokens, conversation}`
      * @param sink  writes SSE frames to the client
      */
-    public static void run(Freecode freecode, Mcp mcp, Skills skills, JSONObject input, Sink sink) throws Exception {
+    public static void run(android.content.Context context, Freecode freecode, Mcp mcp, Skills skills,
+                           JSONObject input, Sink sink) throws Exception {
         String model = input.optString("model", "").trim();
         if (model.contains("/")) model = model.substring(model.lastIndexOf('/') + 1);
 
@@ -80,23 +246,7 @@ public final class Chat {
             messages.put(new JSONObject().put("role", role).put("content", content));
         }
 
-        StringBuilder system = new StringBuilder(BASE_SYSTEM);
         String custom = input.optString("system", "").trim();
-        if (!custom.isEmpty()) system.append("\n\nThe user's own instructions:\n").append(custom);
-        try {
-            String skillPrompt = skills.prompt();
-            if (!skillPrompt.isEmpty()) system.append("\n\n").append(skillPrompt);
-        } catch (Exception ignored) {
-            // skills are additive; their failure must not stop a reply
-        }
-
-        JSONArray tools = new JSONArray();
-        tools.put(browseTool());
-        try {
-            for (JSONObject tool : mcp.allTools()) tools.put(tool);
-        } catch (Exception ignored) {
-            // an unreachable server is skipped
-        }
 
         int maxTokens = Math.max(256, Math.min(MAX_TEXT, input.optInt("maxTokens", 8192)));
         String conversation = input.optString("conversation", "");
@@ -105,12 +255,15 @@ public final class Chat {
         String conversationId = "ses_teku_mobile_" + cleaned.substring(0, Math.min(40, cleaned.length()));
 
         for (int round = 0; round < MAX_ROUNDS; round++) {
+            // Rebuilt each round: a skill saved or a server connected by the model
+            // itself must apply to the very next call, not the next conversation.
             JSONObject body = new JSONObject();
             body.put("model", model);
             body.put("max_tokens", maxTokens);
             body.put("messages", messages);
-            body.put("system", system.toString());
+            body.put("system", systemPrompt(skills, custom));
             body.put("stream", true);
+            JSONArray tools = tools(mcp);
             if (tools.length() > 0) body.put("tools", tools);
 
             Round result = stream(freecode, body, conversationId, sink);
@@ -145,10 +298,22 @@ public final class Chat {
                 String output;
                 boolean failed = false;
                 try {
-                    if ("browse".equals(use.name)) {
+                    if ("search".equals(use.name)) {
+                        output = Search.run(context, use.input.optString("query", ""),
+                                use.input.optString("objective", ""), use.input.optInt("results", 5),
+                                use.input.optString("freshness", ""));
+                    } else if ("fetch".equals(use.name)) {
+                        output = Search.fetchText(use.input.optString("urls", ""));
+                    } else if ("browse".equals(use.name)) {
                         JSONObject page = Browser.read(use.input.optString("url", ""));
                         output = "Title: " + page.optString("title") + "\nURL: " + page.optString("url")
                                 + "\n\n" + page.optString("text");
+                    } else if ("add_skill".equals(use.name)) {
+                        output = runAddSkill(skills, use.input);
+                    } else if ("add_mcp_server".equals(use.name)) {
+                        output = runAddMcp(mcp, use.input);
+                    } else if ("list_capabilities".equals(use.name)) {
+                        output = runListCapabilities(mcp, skills);
                     } else {
                         output = mcp.call(use.name, use.input);
                     }
@@ -173,6 +338,36 @@ public final class Chat {
         sink.frame(new JSONObject().put("type", "error")
                 .put("message", "Stopped after " + MAX_ROUNDS + " tool rounds"));
         sink.frame(new JSONObject().put("type", "done"));
+    }
+
+    /** The system prompt, with every enabled skill appended. */
+    private static String systemPrompt(Skills skills, String custom) {
+        StringBuilder system = new StringBuilder(BASE_SYSTEM);
+        if (!custom.isEmpty()) system.append("\n\nThe user's own instructions:\n").append(custom);
+        try {
+            String skillPrompt = skills.prompt();
+            if (!skillPrompt.isEmpty()) system.append("\n\n").append(skillPrompt);
+        } catch (Exception ignored) {
+            // skills are additive; their failure must not stop a reply
+        }
+        return system.toString();
+    }
+
+    /** The tool list: the built-ins first, then whatever the MCP servers expose. */
+    private static JSONArray tools(Mcp mcp) throws Exception {
+        JSONArray tools = new JSONArray();
+        tools.put(searchTool());
+        tools.put(fetchTool());
+        tools.put(browseTool());
+        tools.put(addSkillTool());
+        tools.put(addMcpTool());
+        tools.put(listCapabilitiesTool());
+        try {
+            for (JSONObject tool : mcp.allTools()) tools.put(tool);
+        } catch (Exception ignored) {
+            // an unreachable server is skipped, never fatal
+        }
+        return tools;
     }
 
     // ------------------------------------------------------------------ round
