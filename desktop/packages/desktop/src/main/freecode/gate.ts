@@ -23,6 +23,16 @@ import { sessionFile } from "./paths"
 
 const DEFAULT_TTL_MS = 12 * 60 * 60 * 1000
 
+/**
+ * Where the gate lives when nothing overrides it.
+ *
+ * Baked in on purpose: a build handed to someone else has no
+ * TEKUCODE_GATE_URL in its environment, and reading only the environment meant
+ * the switch did nothing for exactly the people it exists for. An env var still
+ * wins; `TEKUCODE_GATE_URL=none` is the explicit way to run ungated.
+ */
+export const DEFAULT_GATE_URL = "https://tekucode-gate.tekaluweb.workers.dev"
+
 type Decision =
   | { readonly allowed: true; readonly reason: string; readonly cached: boolean }
   | { readonly allowed: false; readonly reason: string; readonly message: string }
@@ -38,7 +48,9 @@ type Cache = {
 
 function gateUrl(): string | undefined {
   const value = process.env.TEKUCODE_GATE_URL?.trim()
-  return value ? value.replace(/\/+$/, "") : undefined
+  if (value === "none" || value === "off") return undefined
+  const chosen = value || DEFAULT_GATE_URL
+  return chosen ? chosen.replace(/\/+$/, "") : undefined
 }
 
 function cacheFile(): string {

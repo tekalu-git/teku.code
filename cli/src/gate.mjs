@@ -26,6 +26,17 @@ import { home } from './paths.mjs'
 const VERSION = '0.1.0'
 const DEFAULT_TTL = 12 * 60 * 60 * 1000
 
+/**
+ * Where the gate lives when nothing overrides it.
+ *
+ * This is baked in on purpose: a build handed to someone else has no
+ * TEKUCODE_GATE_URL in its environment, and reading only the environment meant
+ * the switch silently did nothing for exactly the people it exists for. An env
+ * var still wins, so development can point elsewhere; `TEKUCODE_GATE_URL=none`
+ * is the explicit way to run ungated.
+ */
+export const DEFAULT_GATE_URL = 'https://tekucode-gate.tekaluweb.workers.dev'
+
 const cacheFile = join(home, 'gate.json')
 
 export class GateError extends Error {
@@ -36,10 +47,12 @@ export class GateError extends Error {
   }
 }
 
-/** Where the gate is. Unset means "no gate", which is only right in development. */
+/** Where the gate is. `none` opts out; unset falls back to the baked default. */
 export function gateUrl() {
   const value = process.env.TEKUCODE_GATE_URL?.trim()
-  return value ? value.replace(/\/+$/, '') : undefined
+  if (value === 'none' || value === 'off') return undefined
+  const chosen = value || DEFAULT_GATE_URL
+  return chosen ? chosen.replace(/\/+$/, '') : undefined
 }
 
 /**
