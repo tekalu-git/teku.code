@@ -112,3 +112,23 @@ If you are working on a project that's related to OpenCode and is using "opencod
 ---
 
 **Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+
+## The gate (builds you hand out)
+
+Every TekuCode desktop build asks a Cloudflare Worker whether this machine may
+use the funded model, and asks again on **every completion**. A refusal means no
+relay, no model — the app keeps running, the AI simply stops answering.
+
+- The Worker URL is baked into the build (`DEFAULT_GATE_URL` in
+  `src/main/freecode/gate.ts`), so a binary you send someone is gated by default.
+  `TEKUCODE_GATE_URL` overrides it; `TEKUCODE_GATE_URL=none` opts out for local
+  development.
+- The gate is consulted before the relay starts (so a blocked install has no
+  route to the model at all) and per request in the relay (so an app that was
+  already open stops within the heartbeat window, currently 60 seconds).
+- The machine is identified by the same fingerprint hash the app already sends to
+  the Freecode API. Nothing else is reported: no email, no prompt, no reply.
+- A cached yes expires; a cached no does not; an unreachable gate is a refusal.
+
+Block someone from the panel; they see the AI stop and the reason you typed.
+Unblock them and it resumes without a restart.

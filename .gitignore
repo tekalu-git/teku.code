@@ -20,3 +20,13 @@ mobile/android/app/build/
 mobile/android/build/
 mobile/android/local.properties
 *.keystore
+
+# The packaged desktop build is a release artifact, not source. Rebuild with
+# `bun run --cwd packages/desktop pack`; the AppImage is 330 MB.
+desktop-dist/*.AppImage
+desktop/node_modules/
+desktop/packages/*/node_modules
+desktop/packages/desktop/dist/
+desktop/packages/desktop/out/
+desktop/packages/cli/.cache/
+desktop/packages/cli/dist/
