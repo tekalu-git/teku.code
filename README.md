@@ -5,7 +5,8 @@ TekuCode: the desktop app, the CLI it runs on, and the phone build.
 ```
 desktop/   the branded opencode desktop app (Solid + Electron) with the TekuCode shell
 cli/       tekucode — sign in, list funded models, relay inference, MCP store
-mobile/    TekuCode Mobile — the server, the key and the relay all run on the phone
+mobile/    TekuCode Mobile — an Android APK: the server, the key and the relay run on the phone
+           mobile/web is the shared shell; mobile/android is the app around it
 ```
 
 ## desktop/
@@ -45,16 +46,22 @@ config with the funded provider and your MCP servers. Credential:
 
 ## mobile/
 
-TekuCode with no PC in the loop: a loopback Node server on the phone serves the
-shell and signs every request itself, so signing in happens on the phone and the
-model is reached directly from it. Installable to the home screen as a PWA.
+TekuCode with no PC in the loop. Two ways to run it:
+
+* **the APK** — a native Android app. The server is plain Java inside the app
+  process, the UI loads from loopback, and the credential lives in the app's
+  private storage. Material You, MCP servers, skills, a page reader and the real
+  usage meter are built in.
+* **Termux** — the same server as a Node process, for anyone who prefers a shell.
 
 ```bash
-node mobile/bin/tekucode-mobile.mjs serve --open
-node mobile/bin/tekucode-mobile.mjs doctor --live
+node mobile/bin/tekucode-mobile.mjs serve --open     # Termux / any desktop
+adb install -r mobile/android-dist/tekucode-mobile-0.1.0-debug-signed.apk
 ```
 
-See `mobile/README.md` and `mobile/termux/README.md` for the Android path.
+`mobile/android-dist/` holds the built APK; `mobile/android/README.md` has the
+toolchain and the device-integration table, `mobile/README.md` the server, and
+`mobile/termux/README.md` the shell path.
 
 ## Sign-in
 
