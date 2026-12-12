@@ -439,7 +439,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
   max-height: 86vh; display: flex; flex-direction: column; gap: 4px;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
   background: var(--bg-layer-01); border-top: 0.5px solid var(--border-base);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   box-shadow: var(--elevation-popover);
