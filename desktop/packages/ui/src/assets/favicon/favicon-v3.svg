@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <style>
+    .tile { fill: #0b100d; }
+    .t { fill: #7ee787; }
+    .c { fill: #5fd068; }
+    @media (prefers-color-scheme: light) {
+      .tile { fill: #5fd068; }
+      .t { fill: #08120a; }
+      .c { fill: #08120a; }
+    }
+  </style>
+  <rect class="tile" x="0" y="0" width="512" height="512" rx="118"/>
+  <g transform="translate(76.80 160.00) scale(6.4000) translate(0 -6)">
+    <path class="t" d="M0 6H24V12H15V36H9V12H0V6Z"/>
+    <path class="c" d="M0 6H24V12H6V30H24V36H0V6Z" transform="translate(32 0)"/>
+  </g>
+</svg>

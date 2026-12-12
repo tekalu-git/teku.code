@@ -1,0 +1,69 @@
+# teku.code
+
+TekuCode: the desktop app, the CLI it runs on, and the phone build.
+
+```
+desktop/   the branded opencode desktop app (Solid + Electron) with the TekuCode shell
+cli/       tekucode — sign in, list funded models, relay inference, MCP store
+mobile/    TekuCode Mobile — the server, the key and the relay all run on the phone
+```
+
+## desktop/
+
+The full source of the desktop application: `packages/app` (the UI), `packages/desktop`
+(Electron main/preload/build), `packages/cli` (the engine the app drives),
+`packages/ui` / `packages/session-ui` (design system, theme, markdown), and the
+services and scripts around them.
+
+The TekuCode shell is in `packages/app`: the `tekucode` wordmark and TC mark in
+`packages/ui/src/typography/wordmark`, and the `grass` theme in
+`packages/ui/src/theme/themes/grass.json` — surface `#101316`, hairline
+`#24282d`, text `#cfd4d9`, accent `#5fd068`.
+
+Build output and installed dependencies are not in the repo; see
+`desktop/README.md` for the toolchain (bun 1.4.4, Electron 44) and
+`desktop/packages/desktop` for the pack scripts.
+
+Built on [opencode](https://github.com/anomalyco/opencode), MIT. The licence text
+is in `desktop/LICENSE`.
+
+## cli/
+
+The small standalone app that keeps the TekuCode face on top of the engine:
+
+```bash
+node cli/bin/tekucode.mjs login      # device grant, approve in the browser
+node cli/bin/tekucode.mjs doctor     # engine, account, models, relay, live inference
+node cli/bin/tekucode.mjs launch     # the TUI on this app's config
+node cli/bin/tekucode.mjs run "explain this repo"
+```
+
+It signs in with its own device grant and DPoP key, serves the engine an
+Anthropic-compatible `/v1/messages` on loopback, and merges your own opencode
+config with the funded provider and your MCP servers. Credential:
+`~/.tekucode/session.json`, mode 600. Tests: `node cli/test/run.mjs`.
+
+## mobile/
+
+TekuCode with no PC in the loop: a loopback Node server on the phone serves the
+shell and signs every request itself, so signing in happens on the phone and the
+model is reached directly from it. Installable to the home screen as a PWA.
+
+```bash
+node mobile/bin/tekucode-mobile.mjs serve --open
+node mobile/bin/tekucode-mobile.mjs doctor --live
+```
+
+See `mobile/README.md` and `mobile/termux/README.md` for the Android path.
+
+## Sign-in
+
+Both apps own their credential. Freecode's refresh tokens rotate on every use, so
+borrowing another install's token would log that install out. Each app runs its
+own OAuth 2.0 device grant (`freecode-cli`), keeps its own P-256 DPoP key and
+binds every request with a proof whose `ath` claim covers the access token.
+
+## Licence
+
+The desktop app and CLI are MIT (see `desktop/LICENSE`). TekuCode is not
+affiliated with Freecode.

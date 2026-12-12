@@ -1,0 +1,20 @@
+{
+  "name": "tekucode-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TekuCode Mobile — the phone app: sign in on the phone, the relay and server run on the phone, no PC required.",
+  "license": "MIT",
+  "bin": {
+    "tekucode-mobile": "./bin/tekucode-mobile.mjs"
+  },
+  "scripts": {
+    "start": "node bin/tekucode-mobile.mjs serve",
+    "login": "node bin/tekucode-mobile.mjs login",
+    "doctor": "node bin/tekucode-mobile.mjs doctor",
+    "test": "node test/run.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

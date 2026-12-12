@@ -1,0 +1,17 @@
+/* The gate is the window's only surface, so it owns the drag region the titlebar would otherwise give. */
+[data-component="login-gate"] {
+  app-region: drag;
+  user-select: none;
+}
+
+/* Controls in the gate stay clickable, and the device link stays selectable for a manual copy. */
+[data-component="login-gate"] button,
+[data-component="login-gate"] [role="status"],
+[data-component="login-gate"] [role="alert"],
+[data-component="login-gate"] [data-selectable] {
+  app-region: no-drag;
+}
+
+[data-component="login-gate"] [data-selectable] {
+  user-select: text;
+}

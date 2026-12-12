@@ -1,0 +1,76 @@
+/* The funded model's allowance, beside the composer's model name. */
+
+[data-slot="freecode-usage-trigger"] {
+  display: inline-flex;
+  min-width: 0;
+  height: 20px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--v2-text-text-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: default;
+
+  &:hover,
+  &[data-expanded] {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+
+  /* Inset, so the ring clears the composer's border under the row. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* The arc reads as an icon, so it takes the muted icon stroke until the allowance is gone. */
+[data-slot="freecode-usage-meter"] {
+  display: block;
+  flex: none;
+}
+
+[data-slot="freecode-usage-track"] {
+  stroke: var(--v2-background-bg-layer-04);
+}
+
+[data-slot="freecode-usage-fill"] {
+  stroke: var(--v2-background-bg-inverse);
+}
+
+[data-slot="freecode-usage-meter"][data-reached] [data-slot="freecode-usage-fill"] {
+  stroke: var(--v2-state-fg-danger);
+}
+
+[data-slot="freecode-usage-trigger"]:has([data-slot="freecode-usage-meter"][data-reached]) {
+  color: var(--v2-state-fg-danger);
+}
+
+/* Equal bars on a shared baseline: a quiet day keeps its slot, so a gap in the window stays visible. */
+[data-slot="freecode-usage-activity"] {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  margin-inline: 12px;
+  margin-bottom: 8px;
+}
+
+[data-slot="freecode-usage-day"] {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--v2-background-bg-layer-04);
+}
+
+[data-slot="freecode-usage-day"][data-active] {
+  background: var(--v2-background-bg-inverse);
+}
+
+/* Wider than the shared menu's 160px minimum, so each of the window's days keeps a visible bar. */
+[data-component="menu-v2-content"][data-slot="freecode-usage-popover"] {
+  min-width: 232px;
+}

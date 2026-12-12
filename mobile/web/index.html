@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#101316">
+<meta name="color-scheme" content="dark light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TekuCode">
+<title>TekuCode</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/Inter.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- The desktop app's own glyphs: the TC mark and the drawn tekucode wordmark. -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="mark" viewBox="0 0 56 36">
+    <path d="M0 6H24V12H15V36H9V12H0V6Z" fill="var(--wm-stem, currentColor)"/>
+    <path d="M0 6H24V12H6V30H24V36H0V6Z" transform="translate(32 0)" fill="var(--wm-stem, currentColor)"/>
+  </symbol>
+  <symbol id="wordmark" viewBox="0 0 234 42">
+    <g fill="var(--wm-weak, currentColor)">
+      <path d="M9 12H15V30H9V12Z"/><path d="M54 24V30H36V24H54Z"/>
+      <path d="M66 24L72 18L78 30H72L66 24Z"/><path d="M96 30H108V36H96V30Z"/>
+      <path d="M144 30H126V18H144V30Z"/><path d="M168 30H156V18H168V30Z"/>
+      <path d="M198 30H186V18H198V30Z"/><path d="M234 24V30H216V24H234Z"/>
+    </g>
+    <g fill="var(--wm-stem, currentColor)">
+      <path d="M0 6H24V12H15V36H9V12H0V6Z"/>
+      <path d="M36 12V18H48V12H36ZM54 24H36V30H54V36H30V6H54V24Z"/>
+      <path d="M60 6H66V18L78 6H84L72 20L84 36H78L69 24L66 27V36H60V6Z"/>
+      <path d="M90 6H96V30H108V6H114V36H90V6Z"/>
+    </g>
+    <g fill="var(--wm-strong, currentColor)">
+      <path d="M144 12H126V30H144V36H120V6H144V12Z"/>
+      <path d="M168 12H156V30H168V12ZM174 36H150V6H174V36Z"/>
+      <path d="M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z"/>
+      <path d="M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z"/>
+    </g>
+  </symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.08A1.7 1.7 0 0 0 10 3.05V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.08A1.7 1.7 0 0 0 20.95 10H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></symbol>
+</svg>
+
+<div id="boot">
+  <div class="boot-mark">
+    <svg class="wordmark-sm" aria-label="TekuCode"><use href="#wordmark"/></svg>
+    <span>waking</span>
+  </div>
+</div>
+
+<!-- ============ login ============ -->
+<section id="login" class="hidden">
+  <div class="login-body">
+    <div class="login-head">
+      <svg class="login-wordmark" aria-label="TekuCode"><use href="#wordmark"/></svg>
+      <p class="login-lede">Sign in on this phone. The server, the key and the relay all live here — no PC in the loop.</p>
+    </div>
+
+    <div class="panel" id="loginCard">
+      <h2>Sign in to Freecode</h2>
+      <p class="panel-lede">Approve the device code in your browser. The credential stays on this phone.</p>
+      <button class="btn primary" id="startLogin" type="button">Continue with Freecode</button>
+      <div class="status-line" id="loginStatus"></div>
+    </div>
+
+    <div class="panel hidden" id="codeCard">
+      <h2>Approve in your browser</h2>
+      <div class="device-code" id="userCode">····-····</div>
+      <div class="panel-row">
+        <button class="btn" id="openVerify" type="button">Open browser</button>
+        <button class="btn" id="copyCode" type="button">Copy code</button>
+      </div>
+      <div class="status-line" id="codeStatus"><span class="spin"></span> waiting for approval</div>
+    </div>
+  </div>
+
+  <div class="login-foot">TekuCode Mobile · opencode (MIT) + Freecode models</div>
+</section>
+
+<!-- ============ app ============ -->
+<div id="app" class="hidden">
+  <header class="titlebar">
+    <button class="icon-btn" id="openDrawer" type="button" aria-label="Sessions"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <div class="titlebar-title" id="sessionTitle">New session</div>
+    <button class="icon-btn" id="newChat" type="button" aria-label="New session"><svg class="icon"><use href="#i-plus"/></svg></button>
+  </header>
+
+  <main class="scroll" id="scroll">
+    <div id="messages"></div>
+
+    <section class="new-session" id="empty">
+      <svg class="hero-wordmark" aria-label="TekuCode"><use href="#wordmark"/></svg>
+      <p class="hero-lede">TekuCode on your phone. The model, the key and the relay run here.</p>
+      <div class="suggestions" id="suggestions">
+        <button class="suggestion" type="button">Explain this error message</button>
+        <button class="suggestion" type="button">Write a Python script that renames files</button>
+        <button class="suggestion" type="button">Review my API design</button>
+        <button class="suggestion" type="button">Plan a weekend project</button>
+      </div>
+    </section>
+  </main>
+
+  <button id="jump" class="hidden" type="button" aria-label="Jump to latest"><svg class="icon"><use href="#i-chev"/></svg></button>
+
+  <div class="composer-lane">
+    <form class="composer" id="composer"> 
+      <label class="sr-only" for="input">Message</label>
+      <textarea id="input" rows="1" placeholder="Ask TekuCode…" enterkeyhint="send" autocomplete="off"></textarea>
+      <div class="composer-bar">
+        <button class="pill" id="openModels" type="button" aria-label="Model">
+          <span class="pill-dot"></span>
+          <span class="pill-label" id="modelLabel">model</span>
+          <svg class="icon pill-chev"><use href="#i-chev"/></svg>
+        </button>
+        <div class="composer-actions">
+          <button class="send-btn" id="send" type="submit" aria-label="Send" disabled><svg class="icon"><use href="#i-up"/></svg></button>
+          <button class="send-btn stop hidden" id="stop" type="button" aria-label="Stop"><svg class="icon"><use href="#i-stop"/></svg></button>
+        </div>
+      </div>
+    </form>
+    <p class="foot-note">streaming from api.freecode.sh · signed on this phone</p>
+  </div>
+</div>
+
+<!-- ============ drawer ============ -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Sessions">
+  <div class="drawer-head">
+    <svg class="drawer-wordmark" aria-label="TekuCode"><use href="#wordmark"/></svg>
+  </div>
+  <button class="new-session-btn" id="newChatDrawer" type="button"><svg class="icon"><use href="#i-plus"/></svg> New session</button>
+  <div class="chat-list" id="chatList"></div>
+  <div class="drawer-foot">
+    <div class="who" id="accountLabel">signed in</div>
+    <button id="installApp" type="button" class="hidden"><svg class="icon"><use href="#i-install"/></svg> Install app</button>
+    <button id="openSettings" type="button"><svg class="icon"><use href="#i-settings"/></svg> Settings</button>
+    <button id="openAbout" type="button"><svg class="icon"><use href="#i-phone"/></svg> About</button>
+    <button id="signOut" type="button"><svg class="icon"><use href="#i-out"/></svg> Sign out</button>
+  </div>
+</aside>
+
+<!-- ============ model sheet ============ -->
+<div class="sheet" id="modelSheet" aria-label="Model">
+  <h3>Model</h3>
+  <p class="sub">Funded by your Freecode account.</p>
+  <div class="sheet-body" id="modelList"></div>
+</div>
+
+<!-- ============ settings sheet ============ -->
+<div class="sheet" id="settingsSheet" aria-label="Settings">
+  <h3>Settings</h3>
+  <p class="sub">Stored in this browser on this phone.</p>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="systemPrompt">Custom instructions</label>
+      <textarea id="systemPrompt" rows="4" placeholder="Tone, rules, context — sent as the system prompt."></textarea>
+    </div>
+    <div class="field">
+      <label for="maxTokens">Max reply tokens</label>
+      <input id="maxTokens" type="number" min="256" max="32000" step="256" inputmode="numeric">
+    </div>
+    <dl class="kv">
+      <div><dt>Server</dt><dd id="srvUrl">—</dd></div>
+      <div><dt>Node</dt><dd id="srvNode">—</dd></div>
+      <div><dt>Platform</dt><dd id="srvPlatform">—</dd></div>
+      <div><dt>Build</dt><dd id="srvVersion">—</dd></div>
+    </dl>
+    <div class="panel-row">
+      <button class="btn" id="closeSettings" type="button">Close</button>
+      <button class="btn primary" id="saveSettings" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ about sheet ============ -->
+<div class="sheet" id="aboutSheet" aria-label="About">
+  <h3>About TekuCode Mobile</h3>
+  <p class="sub">The phone build.</p>
+  <div class="sheet-body about">
+    <p><strong>Everything runs here.</strong> The server, the DPoP key, the device grant and the relay all live on this phone. No desktop app, no background service on a PC, no forwarded port.</p>
+    <p><strong>How it talks.</strong> The shell calls this loopback server; the server signs each request to <code>auth.freecode.sh</code> / <code>api.freecode.sh</code> and streams the reply back as SSE.</p>
+    <p><strong>Credential.</strong> <code>~/.tekucode/session.json</code>, mode 600. Refresh tokens rotate on every use. Signing out deletes it.</p>
+    <p><strong>Built on.</strong> opencode (MIT) for the desktop app; this shell is a small Node server plus a PWA. TekuCode is not affiliated with Freecode.</p>
+    <p id="aboutVersion" class="usage"></p>
+    <div class="panel-row"><button class="btn" id="closeAbout" type="button">Close</button></div>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>

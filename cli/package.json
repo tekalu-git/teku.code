@@ -1,0 +1,19 @@
+{
+  "name": "tekucode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TekuCode desktop app — opencode (MIT) with Freecode's free models and your own MCP servers.",
+  "license": "MIT",
+  "bin": {
+    "tekucode": "./bin/tekucode.mjs"
+  },
+  "scripts": {
+    "start": "node bin/tekucode.mjs",
+    "doctor": "node bin/tekucode.mjs doctor",
+    "test": "node test/run.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

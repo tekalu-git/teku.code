@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=TekuCode
+Exec=/opt/TekuCode/dev.tekucode %U
+Terminal=false
+Type=Application
+Icon=dev.tekucode
+StartupWMClass=dev.tekucode.desktop
+NoDisplay=true
+Comment=TekuCode coding agent
+Categories=Development;

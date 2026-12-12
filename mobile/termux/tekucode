@@ -1,0 +1,57 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# TekuCode Mobile launcher for Termux.
+#
+#   tekucode            start the server, hold a wake lock, open the app
+#   tekucode stop       stop the server
+#   tekucode login      device-code sign in without the UI
+#   tekucode doctor     account + models (+ --live for a real round trip)
+#
+# Install: cp termux/tekucode ~/bin/tekucode && chmod +x ~/bin/tekucode
+set -euo pipefail
+
+APP_DIR="${TEKUCODE_MOBILE_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
+PORT="${TEKUCODE_PORT:-8787}"
+PID_FILE="${TMPDIR:-/tmp}/tekucode-mobile.pid"
+LOG_FILE="${TMPDIR:-/tmp}/tekucode-mobile.log"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+case "${1:-serve}" in
+  serve|start)
+    if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+      echo "tekucode already running (pid $(cat "$PID_FILE"))"
+      exit 0
+    fi
+    # Keep the CPU awake while the server is the app.
+    if have termux-wake-lock; then termux-wake-lock; fi
+    nohup node "$APP_DIR/bin/tekucode-mobile.mjs" serve --port "$PORT" >>"$LOG_FILE" 2>&1 &
+    echo $! >"$PID_FILE"
+    sleep 1
+    url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/?k=[a-f0-9-]*' "$LOG_FILE" | tail -1 || true)
+    if [ -z "$url" ]; then
+      echo "server did not start — see $LOG_FILE"
+      exit 1
+    fi
+    echo "tekucode: $url"
+    if have termux-open-url; then termux-open-url "$url"; fi
+    ;;
+  stop)
+    if [ -f "$PID_FILE" ]; then
+      kill "$(cat "$PID_FILE")" 2>/dev/null || true
+      rm -f "$PID_FILE"
+    fi
+    if have termux-wake-unlock; then termux-wake-unlock; fi
+    echo "tekucode stopped"
+    ;;
+  login|logout|models)
+    exec node "$APP_DIR/bin/tekucode-mobile.mjs" "$@"
+    ;;
+  doctor)
+    shift
+    exec node "$APP_DIR/bin/tekucode-mobile.mjs" doctor "$@"
+    ;;
+  *)
+    echo "usage: tekucode [serve|stop|login|logout|models|doctor]" >&2
+    exit 1
+    ;;
+esac

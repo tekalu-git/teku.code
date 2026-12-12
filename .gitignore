@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+.cache/
+.turbo/
+*.bun-build
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+*.AppImage
+*.deb
+*.rpm
+*.pacman
+*.dmg
+*.exe
