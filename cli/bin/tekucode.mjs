@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { account, AuthError, fundedModels, pollLogin, startLogin } from '../src/auth.mjs'
-import { check as gateCheck, gateUrl, GateError, shortFingerprint } from '../src/gate.mjs'
+import { check as gateCheck, gateUrl, GateError, heartbeat, prime, shortFingerprint } from '../src/gate.mjs'
 import { buildConfig, launchEnv, writeConfig } from '../src/config.mjs'
 import * as mcp from '../src/mcp.mjs'
 import { probe } from '../src/probe.mjs'
@@ -170,6 +170,12 @@ async function cmdMcp(argv) {
 /** Run the engine on a fresh relay, then tear both down together. */
 async function launchEngine(childArgs = []) {
   await requireGate()
+  // The relay checks per request; priming means the first one is not refused
+  // while the heartbeat is still in flight.
+  if (gateUrl()) {
+    const state = await prime()
+    if (!state.allowed) fail(`tekucode is not available on this machine (${state.reason})`)
+  }
   await requireAccount()
   const { models, defaultModel } = await fundedModels()
   const relay = await startRelay({ model: defaultModel })
@@ -223,6 +229,9 @@ async function cmdDoctor(argv) {
     try {
       const decision = await gateCheck({ force: true })
       record('gate', `${gateUrl()} · allowed${decision.cached ? ' (cached)' : ''}`)
+      await prime()
+      const beat = heartbeat()
+      record('gate heartbeat', beat.allowed ? 'allowing' : 'refusing', beat.allowed === true)
     } catch (error) {
       record('gate', `${gateUrl()} · ${error.reason ?? 'unknown'}: ${error.message ?? ''}`, false)
       process.stdout.write(`${lines.join('\n')}\n`)

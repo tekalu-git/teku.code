@@ -18,6 +18,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 import { apiRequest, apiStream } from './auth.mjs'
+import { allow as gateAllows } from './gate.mjs'
 
 const INFERENCE_PATH = '/api/workspace/inference/v1/messages'
 
@@ -70,6 +71,25 @@ export async function startRelay({ model, signal }) {
     if (request.method !== 'POST') {
       response.writeHead(405, { 'content-type': 'application/json' })
       response.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'POST only' } }))
+      return
+    }
+
+    // Asked per request, not per launch: a session that is already streaming is
+    // still an instance someone may want to stop.
+    const gate = gateAllows()
+    if (!gate.allowed) {
+      response.writeHead(403, { 'content-type': 'application/json' })
+      response.end(
+        JSON.stringify({
+          type: 'error',
+          error: {
+            type: 'permission_error',
+            message: gate.reason === 'pending'
+              ? 'TekuCode is checking this machine with the gate — try again in a moment.'
+              : `TekuCode is not available on this machine${gate.message ? `: ${gate.message}` : '.'}`,
+          },
+        }),
+      )
       return
     }
 

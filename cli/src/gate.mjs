@@ -151,6 +151,86 @@ export async function check({ force = false, timeoutMs = 8000 } = {}) {
   return { allowed: true, reason: 'ok', cached: false }
 }
 
+// ---------------------------------------------------------------- the heartbeat
+
+/**
+ * A decision that is cheap enough to consult on every request.
+ *
+ * The relay serves one completion at a time, but each may run for minutes, so a
+ * launch-time check cannot reach a session that is already going. This keeps the
+ * last answer and re-asks in the background; `allow()` is then a comparison, and
+ * the network cost is paid once per refresh.
+ *
+ * A denial takes effect immediately: there is no grace period once the gate has
+ * said no, because a grace period is exactly what a revoked instance would use.
+ */
+const live = {
+  /** @type {boolean | undefined} */
+  allowed: undefined,
+  /** @type {number} */
+  expiresAt: 0,
+  /** @type {string | undefined} */
+  message: undefined,
+  /** @type {Promise<unknown> | undefined} */
+  inFlight: undefined,
+}
+
+/** How long a refreshed yes may be reused by the relay. */
+const LIVE_TTL_MS = 60_000
+
+/** Ask again, whether or not the last answer is still fresh. */
+async function refreshLive() {
+  if (live.inFlight) return live.inFlight
+  live.inFlight = (async () => {
+    try {
+      const decision = await check({ force: true })
+      live.allowed = decision.allowed !== false
+      live.message = undefined
+      live.expiresAt = Date.now() + LIVE_TTL_MS
+    } catch (error) {
+      // A gate that refuses or cannot be reached stops the relay. A stale yes is
+      // not extended: that is the whole point of a heartbeat.
+      live.allowed = false
+      live.message = error instanceof GateError ? error.message || error.reason : String(error)
+      live.expiresAt = Date.now() + LIVE_TTL_MS
+    } finally {
+      live.inFlight = undefined
+    }
+    return live
+  })()
+  return live.inFlight
+}
+
+/**
+ * May this instance talk to the model right now?
+ *
+ * Synchronous by design: the relay should not stall a request on a network call
+ * it does not need. A missing answer means "not yet", so the first request of a
+ * session triggers exactly one refresh.
+ */
+export function allow() {
+  if (!gateUrl()) return { allowed: true, reason: 'no_gate' }
+  if (live.allowed === false) return { allowed: false, reason: 'denied', message: live.message }
+
+  if (Date.now() > live.expiresAt) {
+    void refreshLive()
+    if (live.allowed === false) return { allowed: false, reason: 'denied', message: live.message }
+  }
+  return { allowed: live.allowed !== false, reason: live.allowed === true ? 'ok' : 'pending' }
+}
+
+/** Prime the heartbeat so the first request does not race the first check. */
+export async function prime() {
+  if (!gateUrl()) return { allowed: true, reason: 'no_gate' }
+  await refreshLive()
+  return allow()
+}
+
+/** For the doctor: what the heartbeat currently believes. */
+export function heartbeat() {
+  return { allowed: live.allowed, expiresAt: live.expiresAt || undefined, message: live.message }
+}
+
 /** A short, stable label for logs and the doctor: never the whole hash. */
 export function shortFingerprint() {
   try {

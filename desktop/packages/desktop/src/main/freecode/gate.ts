@@ -127,6 +127,61 @@ export async function check(options: { force?: boolean; timeoutMs?: number } = {
   }
 }
 
+// ---------------------------------------------------------------- the heartbeat
+
+/**
+ * The relay asks this on every completion, so a running app is reachable too.
+ *
+ * The check itself is cached and refreshed in the background: `allowNow` is a
+ * comparison, and the network is touched at most once a minute. A denial applies
+ * immediately — a grace period is precisely what a revoked instance would hide in.
+ */
+const live: {
+  allowed: boolean | undefined
+  expiresAt: number
+  message: string | undefined
+  inFlight: Promise<void> | undefined
+} = { allowed: undefined, expiresAt: 0, message: undefined, inFlight: undefined }
+
+const LIVE_TTL_MS = 60_000
+
+function refreshLive(): Promise<void> {
+  if (live.inFlight) return live.inFlight
+  live.inFlight = (async () => {
+    try {
+      const decision = await check({ force: true })
+      live.allowed = decision.allowed
+      live.message = decision.allowed ? undefined : decision.message
+    } catch (error) {
+      live.allowed = false
+      live.message = String(error)
+    } finally {
+      live.expiresAt = Date.now() + LIVE_TTL_MS
+      live.inFlight = undefined
+    }
+  })()
+  return live.inFlight
+}
+
+/** Synchronous on purpose: the relay must not stall on a call it does not need. */
+export function allowNow(): { allowed: boolean; message?: string; pending?: boolean } {
+  if (!gateUrl()) return { allowed: true }
+  if (live.allowed === false) return { allowed: false, message: live.message }
+
+  if (Date.now() > live.expiresAt) {
+    void refreshLive()
+    if (live.allowed === false) return { allowed: false, message: live.message }
+    if (live.allowed === undefined) return { allowed: false, pending: true }
+  }
+  return { allowed: live.allowed !== false, message: live.message }
+}
+
+/** Prime it so the first completion does not race the first check. */
+export async function prime(): Promise<void> {
+  if (!gateUrl()) return
+  await refreshLive()
+}
+
 /** For logs and the about panel: a fingerprint that cannot be pasted back in full by accident. */
 export function shortFingerprint(): string {
   try {

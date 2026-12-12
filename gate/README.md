@@ -29,14 +29,30 @@ Honest version, because it matters:
 - A cached **yes** expires (12h by default). A cached **no** never expires, so a
   blocked machine cannot wait its way back in by going offline.
 - A gate that cannot be reached is a **refusal**, not a pass.
+- The relay asks again **per completion**, not per launch: the heartbeat re-asks
+  every minute, so a session already streaming is switched off within that
+  window without a restart. `gate/test/heartbeat.mjs` proves it against a
+  running relay.
 
-What this is not: cryptographic enforcement. The user holds their own Freecode
-credential, so a determined person can patch the client or call Freecode
-directly. Making it unbypassable would mean the credential lives behind the
-Worker and every user's traffic is billed to one account — a different product
-with a different cost model. If you ever want that, the Worker is the right shape
-to grow into it; the gate would become an inference proxy instead of a
-check-in.
+What this is not: cryptographic enforcement, and it cannot be made into it from
+this side. Each user signs into Freecode with their own account and the app talks
+to Freecode directly, so the only thing a switch can control is **your build**.
+A determined person can patch the client, or call Freecode themselves. Tightening
+it would need Freecode's cooperation (their API refusing ungated traffic), which
+is not something this repository can arrange.
+
+So the gate is a client-side switch with a server-side authority: good enough to
+pause a build you handed out, to cut off an abusive user of *your* app, and to
+see who is running it. Not a licence server against a motivated attacker.
+
+## What it controls, precisely
+
+| | |
+|---|---|
+| A build that has not started | refused before sign-in, before the relay |
+| A session already running | refused per request, within the heartbeat window |
+| Someone who edits the source | not stopped |
+| Someone who calls Freecode directly | not stopped |
 
 ## Deploy
 

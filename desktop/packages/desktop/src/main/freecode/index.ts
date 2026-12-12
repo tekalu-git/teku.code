@@ -22,7 +22,7 @@ import { buildConfig, writeConfig } from "./config"
 import { credentialRoot, opencodeFile } from "./paths"
 import { startRelay, type Relay } from "./relay"
 import { usage } from "./usage"
-import { check as gateCheck } from "./gate"
+import { check as gateCheck, prime as gatePrime } from "./gate"
 
 export { AuthError, AUTH_ORIGIN, API_ORIGIN } from "./auth"
 
@@ -124,6 +124,7 @@ async function runRefresh() {
     // catalogue or start a relay. The relay is the only route to the funded
     // model, so not starting it is the whole enforcement.
     const gate = await gateCheck()
+    await gatePrime()
     if (!gate.allowed) {
       return (state = {
         status: "failed",
