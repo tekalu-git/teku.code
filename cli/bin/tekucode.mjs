@@ -18,6 +18,7 @@ import { account, AuthError, fundedModels, pollLogin, startLogin } from '../src/
 import { check as gateCheck, gateUrl, GateError, heartbeat, prime, shortFingerprint } from '../src/gate.mjs'
 import { buildConfig, launchEnv, writeConfig } from '../src/config.mjs'
 import * as mcp from '../src/mcp.mjs'
+import * as oauth from '../src/oauth.mjs'
 import { probe } from '../src/probe.mjs'
 import { startRelay } from '../src/relay.mjs'
 import { home, opencodeFile, sessionFile } from '../src/paths.mjs'
@@ -33,6 +34,8 @@ const USAGE = `tekucode — opencode with Freecode's funded models and your MCP 
       -- <command...> [--env K=V]    local server
   tekucode mcp remove <name>        remove a server
   tekucode mcp test <name>          run the MCP handshake and list tools
+  tekucode mcp auth <name>          OAuth for a remote server that needs it
+  tekucode mcp logout <name>        forget that server's token
   tekucode gate                     gate answer and this machine's id
   tekucode doctor [--offline]       check engine, account, models, relay
   tekucode launch [-- args]         run the engine on this app's config
@@ -144,6 +147,28 @@ async function cmdMcp(argv) {
     return
   }
 
+  if (action === 'auth') {
+    if (!name) fail('usage: tekucode mcp auth <name>')
+    const config = await mcp.get(name)
+    if (!config || config.type !== 'remote') fail(`${name} is not a remote server`)
+    const openUrl = (url) => {
+      const child = spawn('xdg-open', [url], { stdio: 'ignore', detached: true })
+      child.on('error', () => {})
+      child.unref()
+    }
+    process.stdout.write(`authorizing ${name}…\n`)
+    const record = await oauth.authorize(name, config.url, openUrl)
+    process.stdout.write(`authorized ${name} (expires ${new Date(record.expires_at).toLocaleString()})\n`)
+    return
+  }
+
+  if (action === 'logout') {
+    if (!name) fail('usage: tekucode mcp logout <name>')
+    await oauth.forget(name)
+    process.stdout.write(`forgot credentials for ${name}\n`)
+    return
+  }
+
   if (action === 'remove' || action === 'rm') {
     if (!name) fail('usage: tekucode mcp remove <name>')
     const removed = await mcp.remove(name)
@@ -155,7 +180,7 @@ async function cmdMcp(argv) {
     if (!name) fail('usage: tekucode mcp test <name>')
     const config = await mcp.get(name)
     if (!config) fail(`no server named ${name}`)
-    const result = await probe(config)
+    const result = await probe(config, { server: name })
     const title = result.serverInfo?.name ?? name
     process.stdout.write(`${title} — ${result.tools.length} tool(s), protocol ${result.protocolVersion ?? '?'}\n`)
     for (const tool of result.tools) {

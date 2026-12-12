@@ -176,7 +176,22 @@ async function readBody(request) {
   }
 }
 
-server.listen(port, '127.0.0.1', () => {
+function listen(candidate, remaining) {
+  server.once('error', (error) => {
+    if (error.code === 'EADDRINUSE' && remaining > 0) {
+      server.removeAllListeners('error')
+      listen(candidate + 1, remaining - 1)
+      return
+    }
+    process.stderr.write(`panel could not start: ${error.message}\n`)
+    process.exit(1)
+  })
+  server.listen(candidate, '127.0.0.1', () => onListen(candidate))
+}
+
+listen(port, 10)
+
+function onListen(port) {
   const url = `http://127.0.0.1:${port}/?k=${encodeURIComponent(key)}`
   process.stdout.write(
     [
@@ -190,8 +205,10 @@ server.listen(port, '127.0.0.1', () => {
     ].join('\n'),
   )
   if (process.argv.includes('--open')) {
-    const child = spawn('xdg-open', [url], { stdio: 'ignore', detached: true })
+    const browser = process.env.TEKUCODE_BROWSER?.trim()
+    const command = browser || 'xdg-open'
+    const child = spawn(command, [url], { stdio: 'ignore', detached: true })
     child.on('error', () => {})
     child.unref()
   }
-})
+}

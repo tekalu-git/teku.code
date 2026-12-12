@@ -3,11 +3,10 @@ main = "src/index.js"
 compatibility_date = "2025-01-01"
 
 # The one namespace: kill switch, blocked machines, and the list of machines
-# that have been seen. Create it with `wrangler kv namespace create GATE` and
-# paste the id here.
+# that have been seen. This is the deployed one.
 [[kv_namespaces]]
 binding = "GATE"
-id = "REPLACE_WITH_KV_ID"
+id = "2ce73832757e4c08bb24501523cb2bbb"
 
 [vars]
 # How long a client may cache a yes before it must ask again.

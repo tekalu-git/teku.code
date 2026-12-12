@@ -9,6 +9,7 @@
  * message and answer with JSON or an SSE stream, both of which are accepted.
  */
 import { spawn } from 'node:child_process'
+import { accessToken } from './oauth.mjs'
 
 const PROTOCOL_VERSION = '2024-11-05'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -130,13 +131,17 @@ async function probeLocal(config) {
   return await done
 }
 
-async function probeRemote(config) {
+async function probeRemote(config, token) {
+  // A stored OAuth token wins over a bare header: a server that requires a
+  // bearer will 401 without one, and this is the only place that knows it.
+  const auth = token ? { authorization: `Bearer ${token}` } : {}
   const post = async (body) => {
     const response = await fetch(config.url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
+        ...auth,
         ...(config.headers ?? {}),
       },
       body: JSON.stringify(body),
@@ -165,7 +170,7 @@ async function probeRemote(config) {
   if (init.error) throw new ProbeError(init.error.message ?? 'initialize failed')
   await fetch(config.url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(config.headers ?? {}) },
+    headers: { 'content-type': 'application/json', ...auth, ...(config.headers ?? {}) },
     body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   }).catch(() => {})
@@ -179,7 +184,14 @@ async function probeRemote(config) {
   }
 }
 
-export async function probe(config) {
+/**
+ * @param {object} config
+ * @param {object} [options]
+ * @param {string} [options.server]  the store name, so a stored token can be found
+ */
+export async function probe(config, { server } = {}) {
   if (config.disabled) return { skipped: true, serverInfo: undefined, tools: [] }
-  return config.type === 'remote' ? await probeRemote(config) : await probeLocal(config)
+  if (config.type !== 'remote') return await probeLocal(config)
+  const token = server ? await accessToken(server).catch(() => undefined) : undefined
+  return await probeRemote(config, token)
 }
