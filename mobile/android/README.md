@@ -97,48 +97,61 @@ the timeline as one line, with what it touched and whether it finished.
 
 ## The terminal
 
-Two engines, chosen at runtime:
+Two engines, chosen at runtime. The good one is Termux.
 
-**Termux (preferred).** This is Termux's own documented integration, not a
-shell-out: the app posts an intent to `com.termux.app.RunCommandService` with a
-`PendingIntent`, Termux runs the command in its own userland, and the result
-comes back as stdout, stderr and an exit code. That is a *real* Linux — bash,
-coreutils, `pkg install nodejs git python tmux` — and it works precisely because
-Termux is an old-target SDK app whose binaries live in its own data directory.
-An app cannot do either of those things itself.
+### Termux (preferred)
 
-Requirements, both surfaced in Settings rather than assumed:
+This is Termux's own documented integration, not a shell-out: the app posts an
+intent to `com.termux.app.RunCommandService` with a `PendingIntent`, Termux runs
+the command in its own userland, and stdout, stderr and the exit code come back.
+That is a **real Linux** — verified on the device:
 
-1. Termux from **F-Droid** (or GitHub releases). The **Google Play** build does
-   not declare `com.termux.permission.RUN_COMMAND` — it is stripped, by policy —
-   so it can never accept commands. The app detects this specifically and says
-   so, instead of failing obscurely.
+```
+node -v        → v26.14.0
+npm -v         → 10.x
+git --version  → git version 2.56.1
+python3 -V     → Python 3.14.10
+npm i left-pad → installed, `require()` works
+```
+
+It works for the same reason an app cannot do it itself: Termux targets an old
+SDK and its binaries live in its own data directory, so `execve` is allowed and
+`pkg install` is possible.
+
+Requirements — both surfaced in Settings, never assumed:
+
+1. **Termux from F-Droid or GitHub releases.** The **Google Play** build does not
+   declare `com.termux.permission.RUN_COMMAND` at all (stripped, by policy), so
+   `pm grant` fails with "Unknown permission" and it can never accept commands.
+   The app detects this specifically and says so instead of failing obscurely.
 2. `com.termux.permission.RUN_COMMAND` granted to TekuCode, and
-   `allow-external-apps=true` in Termux's `~/.termux/termux.properties`
-   (the Setup button runs both, and prints the command so it can be pasted by
-   hand).
+   `allow-external-apps=true` in `~/.termux/termux.properties`, followed by
+   `termux-reload-settings`.
 
-**Built-in shell (fallback).** Always present, useful on its own, and the only
-option when Termux is absent or unusable. See the limits below.
+Both are one-time. A useful gotcha: Termux's `pkg` wrapper calls `curl`, so if a
+package upgrade left curl's libs mismatched, `pkg` fails — `apt update && apt
+full-upgrade` uses its own transport and fixes it.
 
-## What the terminal can and cannot do
+Commands run with a five-minute timeout, backgrounded so Termux keeps its
+foreground service rather than opening a terminal window. For longer work, start
+it under `tmux` and poll.
 
-Verified on the device, not assumed:
+### Built-in shell (fallback)
 
-| | |
-|---|---|
-| read, write, move, search files | ✅ |
-| `sed`, `cut`, `tr`, `grep`, `find`, `xargs`, `sha256sum`, `tar`, `gzip`, `xz`, `patch`, `diff`, `vi`, `nc` | ✅ (toybox, ~210 applets) |
-| fetch a URL (`wget`, `curl`) through the app | ✅ |
-| write a shell script and run it with `sh` | ✅ |
-| `apt`/`pkg install` of native packages | ❌ no root, no repository |
-| run a downloaded binary | ❌ Android forbids exec from app storage |
-| `node`, `npm`, `python`, `git` | ❌ not present, and cannot be installed |
+Always present, no Termux needed, and honest about its limits: Android's toybox
+(~210 applets), a persistent shell in `~/work`, `wget`/`curl` proxied through the
+app (a shell gets no DNS), and a script installer.
 
-The last row is the real limit. A runtime would have to ship inside the APK as a
-native library (the one exec-allowed place) and be built against bionic. If that
-becomes worth the size, `nodejs-mobile` is the path — it is a deliberate decision
-about a 40 MB APK, not something to slip in.
+Three dead ends shaped that fallback, each verified rather than assumed:
+
+- **BusyBox cannot run in an app.** Its static-PIE startup issues `rseq`, which
+  the app's seccomp filter kills with SIGSYS (exit 159). Three builds, three ABIs.
+- **An app cannot execute a file it writes.** `execve` on app storage is EACCES
+  since Android 10, so `~/bin` holds shell *functions*, not scripts.
+- **A shell gets no `/etc/resolv.conf`**, and an app cannot create one.
+
+That is why Termux is the answer rather than a bundle: those three limits do not
+apply to it.
 
 ## Production build
 

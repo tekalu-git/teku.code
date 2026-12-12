@@ -92,8 +92,10 @@ public final class Chat {
         return new JSONObject()
                 .put("name", "terminal")
                 .put("description", "Run a shell command on this phone and get its output and exit code. "
-                        + "Use it to inspect files, check what is installed, or compute something. The working "
-                        + "directory persists; there is no pty, so avoid full-screen or interactive programs.")
+                        + "Where it runs depends on the phone: Termux when available (a full Linux with bash, "
+                        + "git, node, npm, python and `pkg install`), otherwise a smaller built-in shell. "
+                        + "Use it to inspect files, check what is installed, install packages, or compute "
+                        + "something. There is no pty, so avoid full-screen or interactive programs.")
                 .put("input_schema", new JSONObject()
                         .put("type", "object")
                         .put("properties", properties)
@@ -347,7 +349,7 @@ public final class Chat {
                         output = toolboxOf(context).install(use.input.optString("url", ""),
                                 use.input.optString("name", ""));
                     } else if ("terminal".equals(use.name)) {
-                        output = Terminal.run(context, use.input.optString("command", ""));
+                        output = runTerminal(context, use.input.optString("command", ""));
                     } else if ("search".equals(use.name)) {
                         output = Search.run(context, use.input.optString("query", ""),
                                 use.input.optString("objective", ""), use.input.optInt("results", 5),
@@ -400,8 +402,15 @@ public final class Chat {
     private static String runTerminal(android.content.Context context, String command) throws Exception {
         String text = command == null ? "" : command.trim();
         if (text.isEmpty()) throw new IllegalArgumentException("a command is required");
-        if (Termux.installed(context) && Termux.hasPermission(context)) {
-            return Termux.run(context, text).text();
+        boolean present = Termux.installed(context);
+        boolean allowed = present && Termux.hasPermission(context);
+        android.util.Log.i("TekuCode", "terminal: termux installed=" + present + " allowed=" + allowed);
+        if (allowed) {
+            try {
+                return Termux.run(context, text).text();
+            } catch (Exception failure) {
+                android.util.Log.w("TekuCode", "termux failed, falling back: " + failure);
+            }
         }
         return Terminal.run(context, text);
     }

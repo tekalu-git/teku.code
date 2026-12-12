@@ -1,6 +1,6 @@
 {
   "name": "tekucode-mobile",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "TekuCode Mobile — the phone app: sign in on the phone, the relay and server run on the phone, no PC required.",

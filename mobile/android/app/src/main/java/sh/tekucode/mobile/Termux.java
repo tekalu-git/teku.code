@@ -61,7 +61,7 @@ public final class Termux {
     /** Termux's shell, which exists once its bootstrap has run. */
     private static final String BASH = "/data/data/com.termux/files/usr/bin/bash";
     private static final String HOME = "/data/data/com.termux/files/home";
-    private static final long DEFAULT_TIMEOUT_MS = 120_000;
+    private static final long DEFAULT_TIMEOUT_MS = 300_000;
 
     /** The result of one command. */
     public static final class Result {
@@ -117,11 +117,20 @@ public final class Termux {
             android.content.pm.PackageInfo info = context.getPackageManager()
                     .getPackageInfo(PACKAGE, android.content.pm.PackageManager.GET_PERMISSIONS);
             String[] requested = info.requestedPermissions;
-            if (requested == null) return false;
-            for (String name : requested) {
-                if (PERMISSION.equals(name)) return true;
+            if (requested != null) {
+                for (String name : requested) {
+                    if (PERMISSION.equals(name)) return true;
+                }
             }
-            return false;
+        } catch (Exception ignored) {
+            // fall through to the definition check
+        }
+        // The permission is declared by Termux, so on an F-Droid build it exists
+        // in the package manager even before any app has been granted it.
+        try {
+            android.content.pm.PermissionInfo definition = context.getPackageManager()
+                    .getPermissionInfo(PERMISSION, 0);
+            return definition != null && PACKAGE.equals(definition.packageName);
         } catch (Exception missing) {
             return false;
         }
