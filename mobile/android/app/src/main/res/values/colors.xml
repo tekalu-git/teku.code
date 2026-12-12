@@ -2,4 +2,8 @@
 <resources>
     <color name="grass">#5FD068</color>
     <color name="ink0">#101316</color>
+    <!-- The launcher tile. Dark enough to read on a light launcher, neutral
+         enough not to fight a dark one; the mark carries the colour. -->
+    <color name="iconBackground">#0B1410</color>
+    <color name="ic_launcher_background">#0B1410</color>
 </resources>

@@ -59,9 +59,9 @@ public class MainActivity extends Activity {
             getWindow().setDecorFitsSystemWindows(false);
         }
 
-        // The shell is the app; being able to inspect it from adb is worth the
-        // one line. Nothing is exposed beyond the debug socket on this device.
-        WebView.setWebContentsDebuggingEnabled(true);
+        // Inspecting the shell from adb is worth having while developing and is
+        // never on for a release build.
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#101316"));

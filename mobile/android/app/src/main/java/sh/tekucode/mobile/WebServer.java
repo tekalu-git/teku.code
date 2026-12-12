@@ -290,7 +290,7 @@ public final class WebServer {
     // ---------------------------------------------------------------------- api
 
     private void handleApi(Request request, OutputStream output) throws Exception {
-        Log.i(TAG, "api " + request.method + " " + request.path);
+        if (BuildConfig.DEBUG) Log.i(TAG, "api " + request.method + " " + request.path);
         if (!authorized(request)) {
             sendJson(output, 401, error("unauthorized", "Open the app through its launch URL"), false);
             return;

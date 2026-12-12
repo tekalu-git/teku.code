@@ -10,8 +10,8 @@ android {
         applicationId 'sh.tekucode.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
     }
 
     buildTypes {
@@ -20,10 +20,19 @@ android {
             minifyEnabled false
         }
         release {
-            minifyEnabled false
-            // Signed with the debug keystore for now; swap in a real one to ship.
+            // Shrinking the Java and the resources is safe here: the app has no
+            // reflection over its own classes and no dependency injection.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Signed with the debug keystore so a sideload works; replace this
+            // with a real keystore before publishing anywhere.
             signingConfig signingConfigs.debug
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {

@@ -32,6 +32,8 @@ public final class Chat {
     private static final String BASE_SYSTEM =
             "You are TekuCode, running inside the user's phone. Answer in Markdown, and fence code with its language. "
                     + "Be direct and concrete; a tablet-sized screen means short paragraphs and tight lists. "
+                    + "You have a `terminal`: a real shell as this app, with toybox available and a working "
+                    + "directory that persists between calls. "
                     + "You have `search` (Exa web search, free, no key needed), `fetch` (Exa page text) and "
                     + "`browse` (read one page locally), plus any tools the "
                     + "user's MCP servers expose. Search first when a question depends on live or recent information; "
@@ -72,6 +74,24 @@ public final class Chat {
                         .put("type", "object")
                         .put("properties", properties)
                         .put("required", new JSONArray().put("urls")));
+    }
+
+    private static JSONObject terminalTool() throws Exception {
+        JSONObject properties = new JSONObject();
+        properties.put("command", new JSONObject()
+                .put("type", "string")
+                .put("description", "A shell command. Runs in the app's own directory with toybox available "
+                        + "(ls, cat, grep, sed, awk, find, ps, getprop). Change directory with cd — it persists "
+                        + "between calls."));
+        return new JSONObject()
+                .put("name", "terminal")
+                .put("description", "Run a shell command on this phone and get its output and exit code. "
+                        + "Use it to inspect files, check what is installed, or compute something. The working "
+                        + "directory persists; there is no pty, so avoid full-screen or interactive programs.")
+                .put("input_schema", new JSONObject()
+                        .put("type", "object")
+                        .put("properties", properties)
+                        .put("required", new JSONArray().put("command")));
     }
 
     private static JSONObject searchTool() throws Exception {
@@ -298,7 +318,9 @@ public final class Chat {
                 String output;
                 boolean failed = false;
                 try {
-                    if ("search".equals(use.name)) {
+                    if ("terminal".equals(use.name)) {
+                        output = Terminal.run(context, use.input.optString("command", ""));
+                    } else if ("search".equals(use.name)) {
                         output = Search.run(context, use.input.optString("query", ""),
                                 use.input.optString("objective", ""), use.input.optInt("results", 5),
                                 use.input.optString("freshness", ""));
@@ -343,6 +365,7 @@ public final class Chat {
     /** The system prompt, with every enabled skill appended. */
     private static String systemPrompt(Skills skills, String custom) {
         StringBuilder system = new StringBuilder(BASE_SYSTEM);
+        system.append("\n\nThe shell's working directory is ").append(Terminal.cwd()).append('.');
         if (!custom.isEmpty()) system.append("\n\nThe user's own instructions:\n").append(custom);
         try {
             String skillPrompt = skills.prompt();
@@ -356,6 +379,7 @@ public final class Chat {
     /** The tool list: the built-ins first, then whatever the MCP servers expose. */
     private static JSONArray tools(Mcp mcp) throws Exception {
         JSONArray tools = new JSONArray();
+        tools.put(terminalTool());
         tools.put(searchTool());
         tools.put(fetchTool());
         tools.put(browseTool());

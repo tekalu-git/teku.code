@@ -19,6 +19,7 @@ android/
     Skills.java         instruction files, seeded and user-editable
     Browser.java        a page reader for the model
     Search.java         Exa search, free, through its hosted MCP server
+    Terminal.java       a persistent shell for the model, no native library
     Usage.java          today's allowance
   app/src/main/assets/skills/    the bundled skills (copied out on first run)
   app/src/main/res/              icons from the desktop app's own mark
@@ -71,6 +72,7 @@ Built in, always available:
 
 | Tool | What it does |
 |---|---|
+| `terminal` | A real shell as the app, with toybox (`ls`, `grep`, `sed`, `find`, `getprop`…). One persistent `sh` process, so `cd` persists; framed with a sentinel so each call returns its own output and exit code. |
 | `search` | Exa web search. Free — it uses Exa's hosted MCP server at `mcp.exa.ai/mcp`, which needs no account and no key. |
 | `fetch` | Exa page text for one or more URLs, when an excerpt is not enough. |
 | `browse` | Fetches a URL locally, strips the chrome, keeps the headings. |
@@ -92,6 +94,50 @@ tools are offered to the model as `server__tool`.
 
 A turn may run up to six tool rounds before it must answer. Every call shows in
 the timeline as one line, with what it touched and whether it finished.
+
+## The terminal
+
+Android ships toybox, so `sh -c` already has everything a coding agent needs; the
+only thing missing is a pty, and a pty needs JNI. Instead of shipping a native
+library, `Terminal` keeps one `sh` process alive and frames each command:
+
+```
+write:  <command>; echo __TEKU_<n>__
+read :  every line up to that marker
+```
+
+That gives a persistent working directory, real stdout, stderr and exit codes,
+with no dependency and nothing to install. It runs as the app's own uid inside
+the app sandbox. Interactive full-screen programs (vim, top) do not work: there
+is no terminal emulation, only a pipe.
+
+## Production build
+
+* `assembleRelease` runs R8 with `shrinkResources`, and the release APK is 1.2 MB.
+* `WebView.setWebContentsDebuggingEnabled` is `BuildConfig.DEBUG`, so a shipped
+  build exposes no devtools socket.
+* Request logging is compiled out of release.
+* Assets are served `no-store`: they ship inside the APK, so a cache only risks
+  serving stale JS after an update.
+* Signing still uses the debug keystore so a sideload works — replace
+  `signingConfig` before publishing.
+
+## The launcher icon
+
+An adaptive icon with a dark tile (`#0B1410`) and the TC mark in grass, so it
+reads on a light *and* a dark launcher. A `monochrome` layer is declared in
+`mipmap-anydpi-v33` for themed icons; launchers that support themed icons (Pixel)
+will tint it, and Trebuchet on Lineage currently does not. The legacy PNGs are
+generated from the same artwork, so an old launcher sees the same icon.
+
+## Contrast
+
+Secondary text is not a fixed colour. The shell corrects it at runtime against
+every surface it can land on (page, raised sheet, tonal container) to clear
+WCAG 4.5:1, and picks near-black or white ink for the accent by measuring it —
+which is why a yellow wallpaper gives dark ink on the buttons and a blue one
+gives light ink. An audit of every visible text node in the running app reports
+zero failures; the checker lives in the commit that added it.
 
 ## Credential
 

@@ -34,7 +34,7 @@ public final class Freecode {
     private static final String DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
     private static final String REFRESH_GRANT = "refresh_token";
     private static final String INFERENCE_PATH = "/api/workspace/inference/v1/messages";
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.2.0";
 
     private final Context context;
     private final Store store;

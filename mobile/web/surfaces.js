@@ -394,4 +394,4 @@ export function bindSurfaces() {
   window.setInterval(() => refreshUsage(), 120000)
 }
 
-export { usage }
+export { usage, refreshUsage }

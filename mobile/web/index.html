@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/Inter.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script src="/shell.js"></script>
+<script src="/shell.js" type="module"></script>
 </head>
 <body>
 
@@ -64,6 +64,8 @@
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19V5.5"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5S14.4 18.2 12 20.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5z"/></symbol>
   <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15 4a4.5 4.5 0 0 0-3.7 6.9L4 18.2 5.8 20l7.3-7.3A4.5 4.5 0 1 0 18.7 6l-2.4 2.4-2.1-2.1z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M17 4l3 3M15 6l3 3"/></symbol>
 </svg>
 
@@ -126,9 +128,8 @@
     </section>
   </main>
 
-  <button id="jump" class="hidden" type="button" aria-label="Jump to latest"><svg class="icon"><use href="#i-chev"/></svg></button>
-
   <div class="composer-lane">
+    <button id="jump" class="hidden" type="button" aria-label="Jump to latest"><svg class="icon"><use href="#i-chev"/></svg></button>
     <form class="composer" id="composer"> 
       <label class="sr-only" for="input">Message</label>
       <textarea id="input" rows="1" placeholder="Ask TekuCode…" enterkeyhint="send" autocomplete="off"></textarea>

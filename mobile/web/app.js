@@ -3,7 +3,12 @@
  * phone, so there is no build step and no toolchain between the tap and the
  * request. Everything the UI needs lives in /api/* on loopback.
  */
-import { bindSurfaces, openSearchSettings, saveSearchKey } from './surfaces.js'
+import { bindSurfaces, openSearchSettings, saveSearchKey, refreshUsage } from './surfaces.js'
+
+/** The meter belongs to the account, so it is read again after signing in. */
+function refreshUsageAfterLogin() {
+  refreshUsage({ silent: true })
+}
 
 export const $ = (selector, root = document) => root.querySelector(selector)
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
@@ -143,6 +148,7 @@ async function enterApp() {
   $('#app').classList.remove('hidden')
   updateAccount()
   await loadModels()
+  refreshUsageAfterLogin()
   pickActiveChat()
   renderAll()
   paintModel()
@@ -493,6 +499,9 @@ function messageNode(message) {
 /** What a tool call reads as in the timeline, and its icon. */
 function describeTool(name) {
   const built = {
+    terminal: { label: 'ran a command', icon: '#i-terminal' },
+    search: { label: 'searched the web', icon: '#i-search' },
+    fetch: { label: 'fetched a page', icon: '#i-globe' },
     browse: { label: 'read a page', icon: '#i-globe' },
     add_skill: { label: 'saved a skill', icon: '#i-book' },
     add_mcp_server: { label: 'connected a server', icon: '#i-plug' },
@@ -934,6 +943,7 @@ function retryFrom(message) {
 /* ---------------------------------------------------------------------- sheets */
 
 export function openSheet(id) {
+  closeDrawer()
   $$('.sheet').forEach((sheet) => sheet.classList.toggle('open', sheet.id === id))
   $('#scrim').classList.add('show')
 }

@@ -120,61 +120,216 @@
   }
 }
 
-/* ---------- Material You 3 ----------
-   The app writes the device's own tonal palette onto :root (see Material.java).
-   These rules only apply once it has: without the attribute the shell keeps the
-   TekuCode grass theme, which is still the default. */
+/* ---------- Material You 3 Expressive ----------
+   The app writes the device's own tonal palette onto :root (see Material.java and
+   shell.js), then these rules give it the Expressive shape and motion language:
+   a large shape scale, tonal containers instead of flat surfaces, state layers,
+   and spring easing on anything that enters. Without a dynamic palette the shell
+   keeps the TekuCode grass theme in its quieter shape. */
+:root {
+  /* Shape scale. M3 Expressive moved up a step: small surfaces are 12, cards 16,
+     and the containers a thumb lands on are 28 to 32. */
+  --shape-xs: 8px;
+  --shape-sm: 12px;
+  --shape-md: 16px;
+  --shape-lg: 28px;
+  --shape-xl: 32px;
+  --shape-full: 999px;
+  /* Motion. Emphasized easing for things that move a distance, spring for things
+     that arrive. */
+  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-short: 150ms;
+  --duration-medium: 280ms;
+  --duration-long: 420ms;
+}
+
 :root[data-dynamic="true"] {
-  /* Surfaces follow the wallpaper; the accent is handled below. */
+  --shape-xs: 10px;
+  --shape-sm: 14px;
+  --shape-md: 20px;
+  --shape-lg: 28px;
+  --shape-xl: 32px;
+
+  /* Surfaces follow the wallpaper, exactly as sent. */
   --bg-base: var(--mu-bg-base, var(--bg-base));
   --bg-deep: var(--mu-bg-deep, var(--bg-deep));
   --bg-layer-01: var(--mu-bg-layer, var(--bg-layer-01));
   --bg-layer-02: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-02)) 82%, var(--mu-text, #fff) 18%);
-  --bg-layer-03: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-03)) 68%, var(--mu-text, #fff) 32%);
+  --bg-layer-03: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-03)) 66%, var(--mu-text, #fff) 34%);
   --border-base: var(--mu-border, var(--border-base));
-  --border-weak: color-mix(in oklab, var(--mu-border, var(--border-weak)) 60%, transparent);
-  --border-muted: color-mix(in oklab, var(--mu-border, var(--border-muted)) 40%, transparent);
+  --border-weak: color-mix(in oklab, var(--mu-border, var(--border-weak)) 55%, transparent);
+  --border-muted: color-mix(in oklab, var(--mu-border, var(--border-muted)) 38%, transparent);
   --text-base: var(--mu-text, var(--text-base));
-  --text-strong: color-mix(in oklab, var(--mu-text, var(--text-strong)) 82%, #fff 18%);
+  --text-strong: color-mix(in oklab, var(--mu-text, var(--text-strong)) 78%, #fff 22%);
   --text-muted: var(--mu-text-muted, var(--text-muted));
-  --wm-stem: var(--mu-text, var(--wm-stem));
-  --wm-strong: color-mix(in oklab, var(--mu-text, var(--wm-strong)) 82%, #fff 18%);
-  --wm-weak: var(--mu-text-muted, var(--wm-weak));
-}
-
-/* The accent is the device's own, monochrome and all. Only the text colour on
-   a filled button has to flip, because a grey accent is light in dark mode. */
-:root[data-dynamic="true"] {
+  --text-faint: var(--mu-text-faint, var(--text-faint));
   --accent: var(--mu-accent, var(--accent));
   --accent-dim: var(--mu-accent-dim, var(--accent-dim));
-  --accent-strong: var(--mu-accent-bright, var(--accent-strong));
-  --on-accent: color-mix(in oklab, var(--mu-accent, #5fd068) 25%, #000);
-}
-:root[data-dynamic="true"] .btn.primary,
-:root[data-dynamic="true"] .send-btn { color: var(--on-accent); }
-:root[data-dynamic="true"] .switch[aria-checked="true"]::after { background: var(--on-accent); }
-:root[data-dynamic="true"] .meter-fill { background: var(--accent); }
+  --accent-strong: var(--accent);
+  --on-accent: var(--mu-on-accent, #06130a);
+  --on-accent-dim: var(--mu-on-accent-dim, #06130a);
 
-/* Material 3 shape: a larger, squarer corner on the big surfaces, and the
-   four-tone state layer the platform already paints (8% hover, 12% press). */
-:root[data-dynamic="true"] .composer,
+  --wm-stem: var(--mu-text, var(--wm-stem));
+  --wm-strong: color-mix(in oklab, var(--mu-text, var(--wm-strong)) 78%, #fff 22%);
+  --wm-weak: var(--mu-text-muted, var(--wm-weak));
+
+  /* Tonal elevation: a raised surface is the base tinted toward the accent, the
+     way M3 builds depth from colour rather than a shadow. */
+  --bg-raised: color-mix(in oklab, var(--mu-bg-layer, var(--bg-layer-01)) 92%, var(--mu-accent, #5fd068) 8%);
+  --bg-container: var(--mu-container, var(--bg-raised));
+  --elevation-raised: 0 1px 2px rgba(0, 0, 0, 0.28), 0 0 0 0.5px var(--border-muted);
+  --elevation-popover: 0 10px 32px -8px rgba(0, 0, 0, 0.55), 0 0 0 0.5px var(--border-base);
+}
+
+/* ---- shape ---- */
+:root[data-dynamic="true"] .composer { border-radius: var(--shape-lg); }
 :root[data-dynamic="true"] .panel,
-:root[data-dynamic="true"] .sheet { border-radius: 24px; }
-:root[data-dynamic="true"] .sheet { border-radius: 28px 28px 0 0; }
+:root[data-dynamic="true"] .code,
+:root[data-dynamic="true"] .code pre { border-radius: var(--shape-md); }
+:root[data-dynamic="true"] .sheet { border-radius: var(--shape-xl) var(--shape-xl) 0 0; }
+:root[data-dynamic="true"] .btn,
 :root[data-dynamic="true"] .pill,
 :root[data-dynamic="true"] .suggestion,
-:root[data-dynamic="true"] .btn,
-:root[data-dynamic="true"] .send-btn { border-radius: 999px; }
-:root[data-dynamic="true"] .pill { padding-inline: 12px 10px; }
-:root[data-dynamic="true"] .msg.user .bubble { border-radius: 20px 20px 6px 20px; }
-:root[data-dynamic="true"] .send-btn { width: 36px; height: 36px; }
-:root[data-dynamic="true"] .msg.assistant .who .tag {
-  font-family: var(--font-sans); font-size: 11.5px; letter-spacing: 0.01em; text-transform: none;
-}
-:root[data-dynamic="true"] .code,
-:root[data-dynamic="true"] .code pre { border-radius: 16px; }
+:root[data-dynamic="true"] .send-btn,
+:root[data-dynamic="true"] .field input,
+:root[data-dynamic="true"] .field textarea,
+:root[data-dynamic="true"] .device-code,
+:root[data-dynamic="true"] .browse-out { border-radius: var(--shape-full); }
+:root[data-dynamic="true"] .field textarea,
+:root[data-dynamic="true"] .browse-out,
+:root[data-dynamic="true"] .device-code { border-radius: var(--shape-md); }
+:root[data-dynamic="true"] .new-session-btn,
+:root[data-dynamic="true"] .option,
+:root[data-dynamic="true"] .suggestion { border-radius: var(--shape-sm); }
 
-/* The display's own rounded corners: the drawer and the sheets clip inside them. */
+/* A message bubble tightens on the trailing corner and rounds everywhere else,
+   which is the Expressive bubble silhouette rather than a rectangle. */
+:root[data-dynamic="true"] .msg.user .bubble {
+  border-radius: var(--shape-lg) var(--shape-lg) var(--shape-xs) var(--shape-lg);
+  background: var(--mu-container, var(--bg-layer-02));
+  color: var(--mu-on-container, var(--text-base));
+  padding: 10px 16px;
+}
+
+/* ---- buttons: tonal hierarchy, filled primary, roomy targets ---- */
+:root[data-dynamic="true"] .btn {
+  min-height: 40px; padding-inline: 18px; font-weight: 550;
+  border-color: transparent; background: var(--mu-container, var(--bg-layer-02));
+  color: var(--mu-on-container, var(--text-base));
+  transition: background-color var(--duration-short) var(--ease-standard),
+              color var(--duration-short) var(--ease-standard),
+              transform var(--duration-short) var(--ease-spring);
+}
+:root[data-dynamic="true"] .btn.primary {
+  background: var(--accent); color: var(--on-accent);
+}
+:root[data-dynamic="true"] .btn:active { transform: scale(0.97); }
+:root[data-dynamic="true"] .btn:active:not(.primary) {
+  background: color-mix(in oklab, var(--mu-container, var(--bg-layer-02)) 84%, var(--text-base) 16%);
+}
+
+/* The send button becomes the expressive FAB: bigger, fully round, tonal. */
+:root[data-dynamic="true"] .send-btn {
+  width: 44px; height: 44px;
+  background: var(--accent); color: var(--on-accent);
+  transition: transform var(--duration-medium) var(--ease-spring),
+              background-color var(--duration-short) var(--ease-standard),
+              width var(--duration-medium) var(--ease-emphasized);
+}
+:root[data-dynamic="true"] .send-btn:active { transform: scale(0.9); }
+:root[data-dynamic="true"] .composer-actions { gap: 8px; }
+
+/* ---- pills and chips ---- */
+:root[data-dynamic="true"] .pill {
+  height: 36px; border-color: transparent;
+  background: var(--mu-container, var(--bg-layer-02));
+  color: var(--mu-on-container, var(--text-base));
+  font-weight: 550; padding-inline: 14px;
+}
+:root[data-dynamic="true"] .usage-pill { max-width: 40%; }
+
+/* ---- the composer: a tonal container, not a box with a border ---- */
+:root[data-dynamic="true"] .composer {
+  background: var(--mu-bg-layer, var(--bg-layer-01));
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  padding: 8px 8px 8px 16px;
+  transition: box-shadow var(--duration-medium) var(--ease-standard),
+              border-color var(--duration-short) var(--ease-standard);
+}
+:root[data-dynamic="true"] .composer:focus-within {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 55%, transparent), 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+/* ---- sheets and the drawer ---- */
+:root[data-dynamic="true"] .sheet {
+  background: var(--mu-bg-layer, var(--bg-layer-01));
+  border-top-color: transparent;
+  padding-top: 8px;
+}
+:root[data-dynamic="true"] .sheet::before {
+  /* The M3 drag handle, drawn rather than marked up. */
+  content: ""; display: block; width: 32px; height: 4px; border-radius: 999px;
+  background: var(--border-base); margin: 4px auto 10px;
+}
+:root[data-dynamic="true"] .drawer {
+  background: var(--mu-bg-layer, var(--bg-layer-01));
+  border-right-color: transparent;
+}
+:root[data-dynamic="true"] .new-session-btn {
+  background: var(--mu-container, var(--bg-layer-02));
+  border-color: transparent; color: var(--mu-on-container, var(--text-base));
+}
+
+/* ---- type: expressive scale, tighter display sizes ---- */
+:root[data-dynamic="true"] .hero-wordmark { width: min(72%, 268px); }
+:root[data-dynamic="true"] .hero-lede { font-size: 15px; line-height: 1.45; }
+:root[data-dynamic="true"] .sheet h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+:root[data-dynamic="true"] .md h1 { font-size: 22px; letter-spacing: -0.02em; }
+:root[data-dynamic="true"] .md h2 { font-size: 18px; letter-spacing: -0.015em; }
+:root[data-dynamic="true"] .msg.assistant .who .tag {
+  font-family: var(--font-sans); font-size: 12px; letter-spacing: 0.01em; text-transform: none;
+}
+
+/* ---- motion: spring on arrival, emphasized on movement ---- */
+:root[data-dynamic="true"]:not([data-expressive="false"]) .msg {
+  animation: expressive-in var(--duration-medium) var(--ease-spring) both;
+}
+@keyframes expressive-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+:root[data-dynamic="true"]:not([data-expressive="false"]) .sheet {
+  transition: transform var(--duration-medium) var(--ease-emphasized);
+}
+:root[data-dynamic="true"]:not([data-expressive="false"]) .drawer {
+  transition: transform var(--duration-medium) var(--ease-emphasized);
+}
+:root[data-dynamic="true"]:not([data-expressive="false"]) .meter-fill {
+  transition: width var(--duration-long) var(--ease-emphasized), background-color var(--duration-short) linear;
+}
+
+/* ---- metre and switches ---- */
+:root[data-dynamic="true"] .meter { height: 12px; border-radius: var(--shape-full); }
+:root[data-dynamic="true"] .meter-fill { border-radius: var(--shape-full); }
+:root[data-dynamic="true"] .switch { width: 46px; height: 26px; }
+:root[data-dynamic="true"] .switch::after { width: 20px; height: 20px; top: 3px; left: 3px; }
+:root[data-dynamic="true"] .switch[aria-checked="true"]::after { transform: translateX(20px); }
+:root[data-dynamic="true"] .spark span { border-radius: var(--shape-xs) var(--shape-xs) 0 0; }
+
+/* ---- tool rows read as chips in the timeline ---- */
+:root[data-dynamic="true"] .tool-row {
+  background: var(--mu-container, var(--bg-layer-01));
+  border-radius: var(--shape-full);
+  padding: 7px 14px;
+  width: fit-content; max-width: 100%;
+}
+:root[data-dynamic="true"] .tool-row .state { padding-left: 12px; }
+
+/* The display's own rounded corners: the sheets clip inside them. */
 .drawer {
   border-start-start-radius: 0;
   padding-left: max(10px, var(--safe-left));
@@ -183,7 +338,6 @@
   border-end-start-radius: var(--corner-bl);
   border-end-end-radius: var(--corner-br);
 }
-#jump { right: calc(14px + var(--safe-right)); }
 .composer-lane { padding-inline: max(12px, var(--safe-left)) max(12px, var(--safe-right)); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -240,7 +394,8 @@ code, pre, kbd { font-family: var(--font-mono); }
 }
 .btn:active { transform: scale(0.985); }
 .btn.primary { background: var(--accent); border-color: transparent; color: #06130a; font-weight: 600; }
-.btn.primary:active { background: var(--accent-dim); }
+.btn.primary { color: var(--on-accent, #06130a); }
+.btn.primary:active { background: var(--accent-dim); color: var(--on-accent-dim, #06130a); }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
 @media (hover: none) { .btn { min-height: 44px; } }
 
@@ -376,7 +531,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .code code { padding: 0; background: none; color: var(--text-base); font-size: var(--text-code); line-height: 1.65; white-space: pre; font-weight: 400; }
 .code .lang {
   position: absolute; top: 6px; left: 12px; pointer-events: none;
-  color: var(--text-faint); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
+  color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
   text-transform: lowercase; user-select: none;
 }
 .code .copy-btn {
@@ -400,7 +555,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .msg-actions { display: flex; gap: 2px; }
 .msg-actions button {
   display: inline-flex; align-items: center; gap: 5px;
-  color: var(--text-faint); font-size: 11.5px; letter-spacing: 0.01em;
+  color: var(--text-muted); font-size: 11.5px; letter-spacing: 0.01em;
   padding: 4px 7px; border-radius: var(--radius-sm);
 }
 .msg-actions button:active { color: var(--text-base); background: var(--bg-layer-01); }
@@ -458,7 +613,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 .send-btn {
   width: 32px; height: 32px; border-radius: var(--radius-md);
   display: grid; place-items: center; flex: none;
-  background: var(--accent); color: #06130a;
+  background: var(--accent); color: var(--on-accent, #06130a);
   transition: background-color 0.12s ease, opacity 0.12s ease, transform 0.08s ease;
 }
 .send-btn .icon { width: 15px; height: 15px; stroke-width: 2; }
@@ -466,14 +621,19 @@ code, pre, kbd { font-family: var(--font-mono); }
 .send-btn[disabled] { background: var(--bg-layer-03); color: var(--text-faint); }
 .send-btn.stop { background: var(--danger); color: #1a0c0c; }
 .send-btn.stop .icon { fill: currentColor; stroke: none; }
-.foot-note { max-width: 720px; margin: 6px auto 0; text-align: center; color: var(--text-faint); font-size: 10px; letter-spacing: 0.02em; }
+.foot-note { max-width: 720px; margin: 6px auto 0; text-align: center; color: var(--text-muted); font-size: 10.5px; letter-spacing: 0.02em; }
 
+/* The lane is the tallest thing that can cover this button, so the button is
+   positioned against the lane's own top edge rather than a guessed offset. */
+.composer-lane { position: relative; }
 #jump {
-  position: absolute; right: 14px; bottom: calc(96px + var(--safe-bottom));
-  width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center;
+  position: absolute; right: max(14px, var(--safe-right));
+  bottom: calc(100% + 8px);
+  width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center;
   background: var(--bg-layer-02); border: 0.5px solid var(--border-base);
-  box-shadow: var(--elevation-raised); color: var(--text-muted); z-index: 15;
+  box-shadow: var(--elevation-raised); color: var(--text-base); z-index: 15;
 }
+#jump .icon { transform: rotate(180deg); width: 18px; height: 18px; }
 
 /* ---------- drawer ---------- */
 .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.18s ease; }
@@ -503,7 +663,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 }
 .chat-item { display: flex; align-items: center; gap: 4px; padding: 7px 8px; border-radius: var(--radius-sm); color: var(--text-base); }
 .chat-item .t { flex: 1; min-width: 0; text-align: left; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-item .x { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-faint); flex: none; opacity: 0.7; }
+.chat-item .x { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-muted); flex: none; }
 .chat-item .x .icon { width: 13px; height: 13px; }
 .chat-item:active { background: var(--bg-layer-01); }
 .chat-item.active { background: var(--bg-layer-02); }
@@ -621,18 +781,22 @@ code, pre, kbd { font-family: var(--font-mono); }
 .row-item .grow span { color: var(--text-faint); font-size: 11px; font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-item .x { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--text-muted); flex: none; }
 .row-item .x .icon { width: 14px; height: 14px; }
-.row-item .state { font-size: 10.5px; font-family: var(--font-mono); letter-spacing: 0.04em; padding: 2px 6px; border-radius: 999px; flex: none; }
-.row-item .state.ok { color: var(--accent-strong); background: var(--success-surface); }
-.row-item .state.bad { color: var(--danger); background: var(--danger-surface); }
-.row-item .state.pending { color: var(--text-faint); background: var(--bg-layer-02); }
+.row-item .state {
+  font-size: 11px; font-family: var(--font-mono); letter-spacing: 0.02em;
+  padding: 3px 8px; border-radius: 999px; flex: none;
+  border: 0.5px solid var(--border-base); color: var(--text-base); background: var(--bg-layer-02);
+}
+.row-item .state.ok { color: var(--accent-strong); border-color: color-mix(in oklab, var(--accent) 45%, transparent); background: var(--bg-layer-02); }
+.row-item .state.bad { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 45%, transparent); background: var(--bg-layer-02); }
+.row-item .state.pending { color: var(--text-muted); }
 
 .switch { width: 38px; height: 22px; border-radius: 999px; background: var(--bg-layer-03); position: relative; flex: none; transition: background-color 0.15s ease; }
 .switch::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
   border-radius: 50%; background: var(--text-muted); transition: transform 0.15s ease, background-color 0.15s ease;
 }
-.switch[aria-checked="true"] { background: var(--accent-dim); }
-.switch[aria-checked="true"]::after { transform: translateX(16px); background: #06130a; }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--on-accent, #06130a); }
 
 .browse-out {
   margin: 12px 0 0; padding: 10px 12px; max-height: 46dvh; overflow: auto;
@@ -684,3 +848,17 @@ code, pre, kbd { font-family: var(--font-mono); }
 :root[data-device="android"] .msg.user .bubble { font-size: calc(14px * var(--font-scale)); }
 
 .hint { color: var(--text-faint); font-size: 11.5px; line-height: 1.45; }
+
+/* ---------- dialog density for the short screens ----------
+   The 20:9 phone leaves less than 90dvh for a sheet once the keyboard is up, so
+   the field rhythm tightens rather than the sheet scrolling to reach its buttons. */
+@media (max-height: 780px) {
+  .field { margin-bottom: 10px; }
+  .kv { gap: 3px; margin-bottom: 10px; }
+  .sheet .sub { margin-bottom: 6px; }
+}
+
+/* Placeholders carry the same contrast as secondary text, not the browser's
+   dimmer default, which is invisible on a dark tonal surface. */
+.field input::placeholder,
+.field textarea::placeholder { color: var(--text-muted); opacity: 1; }
