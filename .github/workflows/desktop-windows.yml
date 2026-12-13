@@ -1,6 +1,6 @@
 name: desktop-windows
 
-# Builds the Windows installer for the gated desktop app.
+# Builds the Windows installer for the desktop app.
 #
 # Run it from the Actions tab, or publish a release and it attaches the .exe to
 # it. Nothing is signed: Windows will warn about an unknown publisher, which is
