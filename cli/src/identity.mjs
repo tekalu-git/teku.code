@@ -15,6 +15,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { arch, cpus, hostname, networkInterfaces, platform, release, totalmem, type } from 'node:os'
 import { basename, dirname } from 'node:path'
 
@@ -94,6 +95,27 @@ function cpuManufacturer(model = '') {
   return ''
 }
 
+/**
+ * Windows has no /etc/machine-id; the registry's MachineGuid is the same thing.
+ *
+ * Without it the fingerprint was built from the current list of MAC addresses,
+ * so a VPN or tunnel adapter appearing between launches changed the identity and
+ * the API refused a device it had already accepted.
+ */
+function windowsMachineId() {
+  try {
+    const output = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], {
+      encoding: 'utf8',
+      timeout: 5000,
+      windowsHide: true,
+    })
+    const match = output.match(/MachineGuid\s+REG_SZ\s+([0-9a-fA-F-]{36})/)
+    return match ? match[1] : ''
+  } catch {
+    return ''
+  }
+}
+
 function linuxHardware() {
   // Android/Termux has no /etc/machine-id. The app persists a random id under
   // ~/.tekucode/machine-id and passes it here, so the phone still reports the
@@ -122,7 +144,12 @@ function hardwareSnapshot() {
     .filter((entry) => entry && !entry.internal && validMac(entry.mac))
     .map((entry) => entry.mac.toLowerCase())
     .sort()
-  const info = platform() === 'linux' ? linuxHardware() : { machineId: '', system: {}, cpu: {}, os: {} }
+  const unstableOnWindows = platform() === 'win32'
+
+  const info =
+    platform() === 'linux'
+      ? linuxHardware()
+      : { machineId: platform() === 'win32' ? windowsMachineId() : '', system: {}, cpu: {}, os: {} }
   const model = processors[0]?.model ?? ''
 
   return {
@@ -148,7 +175,8 @@ function hardwareSnapshot() {
       cpuCount: processors.length,
       memoryBucketGiB: memoryBucket(totalmem()),
     },
-    network: { macAddresses, interfaceCount: Object.keys(interfaces).length },
+    network: { macAddresses: unstableOnWindows ? [] : macAddresses, interfaceCount: Object.keys(interfaces).length },
+    reportedMacs: macAddresses,
   }
 }
 
@@ -181,11 +209,14 @@ export function identify() {
           memoryBucketGiB: snapshot.runtime.memoryBucketGiB,
         }),
       ),
-      mac: snapshot.network.macAddresses.slice(0, MAX_MAC_ADDRESSES).map((value) => componentHash('mac', value)),
+      mac: snapshot.reportedMacs.slice(0, MAX_MAC_ADDRESSES).map((value) => componentHash('mac', value)),
     }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : Boolean(value))),
   )
 
-  const fingerprint = sha256(`freecode:machine-fingerprint:v${VERSION}\0${stableJson(snapshot)}`)
+  // `reportedMacs` is for the components only: on Windows those values move
+  // between launches, and a stable fingerprint is the point.
+  const { reportedMacs: _reported, ...stable } = snapshot
+  const fingerprint = sha256(`freecode:machine-fingerprint:v${VERSION}\0${stableJson(stable)}`)
   return { version: VERSION, fingerprint, quality, components }
 }
 

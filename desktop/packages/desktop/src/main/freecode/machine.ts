@@ -15,6 +15,7 @@
  */
 import { createHash, randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
 import { arch, cpus, hostname, networkInterfaces, platform, release, totalmem, type } from "node:os"
 import { basename, dirname } from "node:path"
 
@@ -111,6 +112,33 @@ function cpuManufacturer(model = "") {
   return ""
 }
 
+/**
+ * Windows has no `/etc/machine-id`; the registry's MachineGuid is the same thing.
+ *
+ * Without it every Windows install fell back to "medium" quality and, worse, the
+ * fingerprint was built from the current list of MAC addresses. A VPN or tunnel
+ * adapter appearing, or Wi-Fi dropping while Ethernet stays up, changes that list
+ * and therefore the fingerprint — and the API then refuses the device it had
+ * already accepted. Reading MachineGuid makes the identity stable, exactly as
+ * the Linux path does.
+ */
+function windowsMachineId(): string {
+  try {
+    // `reg query` is present on every supported Windows and needs no dependency.
+    const output = execFileSync("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid"], {
+      encoding: "utf8",
+      timeout: 5000,
+      windowsHide: true,
+    })
+
+    const match = output.match(/MachineGuid\s+REG_SZ\s+([0-9a-fA-F-]{36})/)
+
+    return match ? match[1] : ""
+  } catch {
+    return ""
+  }
+}
+
 function linuxHardware() {
   const machineId = firstReadable(["/etc/machine-id", "/var/lib/dbus/machine-id"])
   const osRelease = firstReadable(["/etc/os-release"])
@@ -138,7 +166,22 @@ function hardwareSnapshot() {
     .map((entry) => entry!.mac.toLowerCase())
     .sort()
 
-  const info = platform() === "linux" ? linuxHardware() : { machineId: "", system: {} as Record<string, string>, cpu: {} as Record<string, unknown>, os: {} as Record<string, string> }
+  // Windows reports a different set of adapters from one launch to the next —
+  // a VPN or Tailscale tunnel appears, Wi-Fi drops while Ethernet stays up — and
+  // hashing that list made the fingerprint change and the API reject a device it
+  // had already accepted. The identity is carried by MachineGuid there, so the
+  // adapters are reported in `c` but kept out of the fingerprint.
+  const stableNetwork = platform() === "win32" ? [] : macAddresses
+
+  const info =
+    platform() === "linux"
+      ? linuxHardware()
+      : {
+          machineId: platform() === "win32" ? windowsMachineId() : "",
+          system: {} as Record<string, string>,
+          cpu: {} as Record<string, unknown>,
+          os: {} as Record<string, string>,
+        }
   const model = processors[0]?.model ?? ""
 
   return {
@@ -164,7 +207,10 @@ function hardwareSnapshot() {
       cpuCount: processors.length,
       memoryBucketGiB: memoryBucket(totalmem()),
     },
-    network: { macAddresses, interfaceCount: Object.keys(interfaces).length },
+    network: { macAddresses: stableNetwork, interfaceCount: Object.keys(interfaces).length },
+
+    // Kept for the components below, never for the fingerprint on Windows.
+    reportedMacs: macAddresses,
   }
 }
 
@@ -198,11 +244,14 @@ export function identify() {
           memoryBucketGiB: snapshot.runtime.memoryBucketGiB,
         }),
       ),
-      mac: snapshot.network.macAddresses.slice(0, MAX_MAC_ADDRESSES).map((value) => componentHash("mac", value)),
+      mac: snapshot.reportedMacs.slice(0, MAX_MAC_ADDRESSES).map((value) => componentHash("mac", value)),
     }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : Boolean(value))),
   )
 
-  const fingerprint = sha256(`freecode:machine-fingerprint:v${VERSION}\0${stableJson(snapshot)}`)
+  // The fingerprint must not see `reportedMacs`: on Windows those are exactly the
+  // values that move between launches, and the whole point is a stable identity.
+  const { reportedMacs: _reported, ...stable } = snapshot
+  const fingerprint = sha256(`freecode:machine-fingerprint:v${VERSION}\0${stableJson(stable)}`)
 
   return { version: VERSION, fingerprint, quality, components }
 }
