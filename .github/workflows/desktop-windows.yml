@@ -43,20 +43,6 @@ jobs:
         working-directory: desktop/packages/desktop
         run: bunx electron-builder --win --x64 --publish never --config electron-builder.config.ts --dir
 
-      # The gate URL is baked into the main bundle, so verify it before shipping
-      # rather than assuming: an ungated installer is exactly the failure this
-      # workflow exists to prevent.
-      - name: Verify the gate is compiled in
-        working-directory: desktop/packages/desktop
-        shell: pwsh
-        run: |
-          $hits = Select-String -Path "out/main/*.js" -Pattern "tekucode-gate.tekaluweb.workers.dev" -SimpleMatch
-          if (-not $hits) {
-            Write-Error "The gate URL is missing from the main bundle. Refusing to publish an ungated build."
-            exit 1
-          }
-          Write-Host "gate present in $($hits.Count) bundle(s)"
-
       - name: Build installer
         working-directory: desktop/packages/desktop
         run: |

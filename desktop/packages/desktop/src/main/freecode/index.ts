@@ -22,7 +22,6 @@ import { buildConfig, writeConfig } from "./config"
 import { credentialRoot, opencodeFile } from "./paths"
 import { startRelay, type Relay } from "./relay"
 import { usage } from "./usage"
-import { check as gateCheck, prime as gatePrime } from "./gate"
 
 export { AuthError, AUTH_ORIGIN, API_ORIGIN } from "./auth"
 
@@ -120,20 +119,6 @@ async function runRefresh() {
   }
 
   try {
-    // Asked before anything else: a paused install should not sign in, refresh a
-    // catalogue or start a relay. The relay is the only route to the funded
-    // model, so not starting it is the whole enforcement.
-    const gate = await gateCheck()
-    await gatePrime()
-    if (!gate.allowed) {
-      return (state = {
-        status: "failed",
-        error: gate.reason === "kill_switch"
-          ? "TekuCode has been paused by its author"
-          : `This machine is not permitted to use TekuCode (${gate.reason})`,
-      })
-    }
-
     const who = await account()
 
     if (!who) throw new Error("authentication_required")
@@ -296,7 +281,7 @@ export async function pollBeginLogin(): Promise<LoginPoll> {
 
   if (next.status !== "ready") {
     // Reported, not thrown: a defect here would reach the renderer as a generic
-    // IPC failure and hide the reason (a gate refusal, a failed activation).
+    // IPC failure and hide the reason (a failed activation, a missing credential).
     return { status: "failed", error: next.status === "failed" ? next.error : "authentication_required" }
   }
 

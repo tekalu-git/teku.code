@@ -20,7 +20,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { Readable } from "node:stream"
 import type { ReadableStream as NodeReadableStream } from "node:stream/web"
 import { apiRequest, apiStream } from "./auth"
-import { allowNow } from "./gate"
 
 const INFERENCE_PATH = "/api/workspace/inference/v1/messages"
 
@@ -101,24 +100,6 @@ export async function startRelay(input: { model: string; signal?: AbortSignal })
       String(request.headers.authorization ?? "").replace(/^Bearer\s+/i, "")
 
     if (presented !== key) return reply(response, 401, errorBody("authentication_error", "Bad relay key"))
-
-    // Per request, not per launch: an app that is already open is still an
-    // instance that can be switched off.
-    const gate = allowNow()
-    if (!gate.allowed) {
-      return reply(
-        response,
-        403,
-        errorBody(
-          "permission_error",
-          gate.pending
-            ? "TekuCode is checking this machine with the gate — try again in a moment."
-            : `TekuCode is not available on this machine${gate.message ? `: ${gate.message}` : "."}`,
-        ),
-      )
-    }
-
-    if (request.method !== "POST") return reply(response, 405, errorBody("invalid_request_error", "POST only"))
 
     let body: Json
 

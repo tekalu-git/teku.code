@@ -1,4 +1,0 @@
-# Wrangler's local state. The namespace id in wrangler.toml is public: it is a
-# binding, not a secret. ADMIN_TOKEN is a Worker secret and never lives here.
-.wrangler/
-node_modules/
