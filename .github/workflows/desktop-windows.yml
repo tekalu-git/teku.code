@@ -11,6 +11,14 @@ on:
   release:
     types: [published]
 
+# The last step uploads the installer to the release that triggered the run, so
+# the job needs write access to release assets. The repository default token is
+# read-only, and without this block `gh release upload` answers
+# "HTTP 403: Resource not accessible by integration" — after a five minute build
+# that already succeeded, leaving the release with no installer attached.
+permissions:
+  contents: write
+
 concurrency:
   group: desktop-windows-${{ github.ref }}
   cancel-in-progress: true
