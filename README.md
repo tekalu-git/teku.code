@@ -1,6 +1,6 @@
 <!-- logo, on one line so it centres in GitHub's renderer -->
 <p align="center">
-  <img src=".github/assets/tekucode-dark.svg" alt="TekuCode" width="420">
+  <img src=".github/assets/tekucode-dark.svg" alt="TekuCode" width="440">
 </p>
 
 <h3 align="center">A coding agent with funded models built in.</h3>

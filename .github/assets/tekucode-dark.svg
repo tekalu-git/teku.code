@@ -1,33 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160" fill="none" role="img" aria-label="TekuCode">
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="160" viewBox="0 0 600 160" fill="none" role="img" aria-label="TekuCode">
   <title>TekuCode</title>
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#121a15"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#16211a"/>
       <stop offset="0.55" stop-color="#0a0d0b"/>
       <stop offset="1" stop-color="#050706"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.12" r="0.85">
-      <stop offset="0" stop-color="#5fd068" stop-opacity="0.20"/>
+    <radialGradient id="glow" cx="0.5" cy="0.08" r="0.95">
+      <stop offset="0" stop-color="#5fd068" stop-opacity="0.26"/>
       <stop offset="1" stop-color="#5fd068" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+    <!-- Vertical gradients: every letter tones the same way, so the word reads as one word. -->
+    <linearGradient id="tc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ef096"/>
+      <stop offset="0.5" stop-color="#5fd068"/>
+      <stop offset="1" stop-color="#3f9c4a"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="1" stop-color="#cfd4d9"/>
     </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ee787"/>
+      <stop offset="0.55" stop-color="#5fd068"/>
+      <stop offset="1" stop-color="#3f9c4a"/>
+    </linearGradient>
   </defs>
 
-  <!-- The TC tile: the app icon, same geometry as assets/tc-ink.svg -->
-  <g>
-    <rect x="0" y="0" width="160" height="160" rx="36" fill="url(#tile)"/>
-    <rect x="0" y="0" width="160" height="160" rx="36" fill="url(#glow)"/>
-    <g transform="translate(24 50) scale(2)">
-      <path d="M0 6H24V12H15V36H9V12H0V6Z" fill="#7ee787"/>
-      <path d="M0 6H24V12H6V30H24V36H0V6Z" fill="#5fd068" transform="translate(32 0)"/>
+  <!-- TC tile. Centred by measurement: the letterforms span 56x30 in their own units,
+       so the transform is (tile - 56s)/2 by ((tile - 30s)/2 - 6s). -->
+  <g transform="translate(12 0)">
+    <rect width="160" height="160" rx="38" fill="url(#tile)"/>
+    <rect width="160" height="160" rx="38" fill="url(#glow)"/>
+    <g transform="translate(19 34.25) scale(2.179)" fill="url(#tc)">
+      <path d="M0 6H24V12H15V36H9V12H0V6Z"/>
+      <path d="M0 6H24V12H6V30H24V36H0V6Z" transform="translate(32 0)"/>
     </g>
-    <rect x="1" y="1" width="158" height="158" rx="35" stroke="#ffffff" stroke-opacity="0.06" stroke-width="2"/>
+    <rect x="1" y="1" width="158" height="158" rx="37" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
   </g>
 
-  <!-- Wordmark, monospace, tracked to match the app's shell -->
-  <text x="196" y="94" font-family="OpenMono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-        font-size="56" letter-spacing="6" fill="url(#word)">TekuCode</text>
+  <!-- Wordmark: the app's designed outlines (packages/ui/.../tekucode-glyphs.ts), not a font. -->
+  <g transform="translate(212 47) scale(1.571)">
+    <g fill="url(#ink)">
+      <path d="M0 6H24V12H15V36H9V12H0V6Z"/>
+      <path d="M36 12V18H48V12H36ZM54 24H36V30H54V36H30V6H54V24Z"/>
+      <path d="M60 6H66V18L78 6H84L72 20L84 36H78L69 24L66 27V36H60V6Z"/>
+      <path d="M90 6H96V30H108V6H114V36H90V6Z"/>
+    </g>
+    <g fill="url(#grass)">
+      <path d="M144 12H126V30H144V36H120V6H144V12Z"/>
+      <path d="M168 12H156V30H168V12ZM174 36H150V6H174V36Z"/>
+      <path d="M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z"/>
+      <path d="M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z"/>
+    </g>
+  </g>
 </svg>
