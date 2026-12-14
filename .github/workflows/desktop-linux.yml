@@ -47,8 +47,17 @@ jobs:
 
       # Builds the renderer and main bundles, and downloads the platform CLI
       # binary into resources/ (the repo does not carry binaries).
+      #
+      # The channel has to be set here, not only on the packaging step: the build
+      # generates resources/<appId>.metainfo.xml for the channel it was given, and
+      # electron-builder then packages the file for the channel it is given. A dev
+      # build followed by a prod package asks fpm for
+      # dev.tekucode.desktop.metainfo.xml, which only dev packaging has, and fpm
+      # fails with "Cannot package the path ... does it exist?".
       - name: Build
         working-directory: desktop
+        env:
+          OPENCODE_CHANNEL: prod
         run: bun run --cwd packages/desktop build
 
       - name: Package
