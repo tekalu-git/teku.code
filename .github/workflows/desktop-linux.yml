@@ -45,6 +45,13 @@ jobs:
         working-directory: desktop
         run: bun install --frozen-lockfile
 
+      # A prod desktop build bundles the CLI from packages/cli/dist and refuses to
+      # download one, so it has to exist first. Without this the build stops at
+      # "Production desktop builds bundle the CLI from ...; build it first".
+      - name: Build the CLI
+        working-directory: desktop
+        run: bun run --cwd packages/cli build
+
       # Builds the renderer and main bundles, and downloads the platform CLI
       # binary into resources/ (the repo does not carry binaries).
       #
