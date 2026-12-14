@@ -78,12 +78,22 @@ On **Windows**, capture with PowerShell:
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
     [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-    $bmp.Save("C:\Temp\step.png")
+    $bmp.Save("C:\\Temp\\step.png")
+
+**A capture can succeed and still be useless.** On Windows the screen grab fails
+with "The handle is invalid" when the session is locked or has no attached
+display, and it can also return an entirely black image. When that happens, do
+not report the screen as blank and do not give up — render the windows instead.
+PrintWindow(hwnd, dc, 2) (PW_RENDERFULLCONTENT) asks each window to paint
+itself onto a device context, so it works with no live framebuffer: enumerate
+the visible top-level windows and composite them onto one canvas.
 
 Always look at the image after taking it — read it, do not assume it is correct.
-If the capture is blank, black, or shows the wrong window, that is itself a
-finding: fix the capture before trusting any conclusion. Keep the last few
-screenshots; older ones are noise.
+**Check it before you trust it.** A capture whose mean brightness is 0, whose
+every pixel is one colour, or that shows the wrong window is not a result: it is
+a failed measurement and must be reported as one. Say which method produced the
+image and what it could not see. Keep the last few screenshots; older ones are
+noise.
 
 ## Verification discipline
 

@@ -31,6 +31,17 @@ describe("autonomous agent", () => {
     expect(AUTONOMOUS_PROMPT).toContain("CopyFromScreen")
   })
 
+  test("the prompt knows a capture can succeed and still be black", () => {
+    // Learned from a real run on a headless Windows session: CopyFromScreen threw
+    // "The handle is invalid", BitBlt produced an all-black PNG, and PrintWindow
+    // per window was the only thing that rendered. Without this the agent either
+    // reports a blank screen as fact or gives up.
+    expect(AUTONOMOUS_PROMPT).toContain("The handle is invalid")
+    expect(AUTONOMOUS_PROMPT).toContain("PrintWindow")
+    expect(AUTONOMOUS_PROMPT).toContain("mean brightness is 0")
+    expect(AUTONOMOUS_PROMPT).toContain("failed measurement")
+  })
+
   test("the prompt defines when to stop", () => {
     expect(AUTONOMOUS_PROMPT).toContain("## When you stop")
     expect(AUTONOMOUS_PROMPT).toContain("no measurable improvement")
