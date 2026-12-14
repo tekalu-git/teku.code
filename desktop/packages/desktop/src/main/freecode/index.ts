@@ -56,6 +56,21 @@ export function environment() {
 }
 
 /** Start the layer once and write the config, or resolve to the signed-out state without failing. */
+/**
+ * The engine version this app was started beside, set once by the service layer.
+ *
+ * `buildConfig` runs before the engine is spawned, so the version cannot be read
+ * back from the running service. The caller that resolves the binary already
+ * knows it and hands it over here. Unset reads as 1.x, the generation a newer
+ * engine can still mostly read.
+ */
+let engineVersion: string | undefined
+
+/** Declare which engine generation the generated config must target. */
+export function useEngineVersion(version: string | undefined) {
+  engineVersion = version
+}
+
 export function start(): Promise<Status> {
   booted ??= run()
 
@@ -151,6 +166,10 @@ async function publish(catalogue: Catalogue, live: Relay) {
     relayKey: live.key,
     models: catalogue.models,
     defaultModel: catalogue.defaultModel,
+    // The agent section is written in the generation this engine reads; the two
+    // are mutually exclusive and a mismatch either drops the prompt or refuses
+    // to start.
+    engineVersion,
   })
 
   await writeConfig(config)

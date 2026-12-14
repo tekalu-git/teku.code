@@ -23,6 +23,7 @@
  */
 import { chmod, mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { AUTONOMOUS_AGENT_ID, AUTONOMOUS_PERMISSIONS, AUTONOMOUS_PROMPT, engineMajor as majorOf } from "./autonomous"
 import { opencodeFile } from "./paths"
 
 export const PROVIDER_ID = "tekucode"
@@ -92,6 +93,10 @@ export async function buildConfig(input: {
   relayKey: string
   models: readonly Record<string, unknown>[]
   defaultModel?: string
+  /** The installed engine's version, e.g. `"1.19.6"`. Decides the config generation. */
+  engineVersion?: string
+  /** Generation to assume when `engineVersion` is unusable. Defaults to 2.x. */
+  engineFallback?: 1 | 2
 }): Promise<BuiltConfig> {
   const providerModels: Json = {}
 
@@ -122,9 +127,48 @@ export async function buildConfig(input: {
       providers: { [PROVIDER_ID]: provider },
       enabled_providers: [PROVIDER_ID],
       model: `${PROVIDER_ID}/${selected}`,
+      ...agentSection(majorOf(input.engineVersion, input.engineFallback)),
     },
     selected,
   }
+}
+
+/**
+ * The agent section, in the shape the engine in front of us reads.
+ *
+ * opencode's config has two generations and each refuses the other's agent key:
+ *
+ *   engine 1.x   agent   { prompt,     permission: { question: "deny" } }
+ *   engine 2.x   agents  { system,     permissions: [{ action, resource, effect }] }
+ *
+ * A 1.x engine given `agents` keeps the ids and silently drops the prompt, which
+ * for this agent is the worst possible failure: it appears in the picker with no
+ * instructions and immediately stops to ask a question nobody is there to answer.
+ * A 1.x engine given the 2.x ruleset refuses to start at all ("V2 permissions are
+ * not supported by OpenCode V1"). So the shape follows the engine.
+ */
+function agentSection(engineMajor: number): Json {
+  const text = AUTONOMOUS_PROMPT.trim()
+  const permissions = Object.entries(AUTONOMOUS_PERMISSIONS)
+
+  const v2Entry = {
+    description: "Unattended work — runs a task to completion without asking anything",
+    mode: "primary" as const,
+    system: text,
+    permissions: permissions.map(([action, effect]) => ({ action, resource: "*", effect })),
+  }
+
+  const v1Entry = {
+    description: v2Entry.description,
+    mode: v2Entry.mode,
+    prompt: text,
+    permission: AUTONOMOUS_PERMISSIONS,
+  }
+
+  // oxlint-disable-next-line anti-slop/no-known-value-widening -- wire payload keyed by agent id
+  return engineMajor >= 2
+    ? ({ agents: { [AUTONOMOUS_AGENT_ID]: v2Entry } } as Json)
+    : ({ agent: { [AUTONOMOUS_AGENT_ID]: v1Entry } } as Json)
 }
 
 /** Write the generated config where the engine reads it, and return the path. */

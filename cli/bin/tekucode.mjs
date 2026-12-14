@@ -12,7 +12,7 @@
  * The relay is loopback only and lives as long as the child engine does: its key
  * is generated per launch, so nothing else on the machine can drive the account.
  */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { account, AuthError, fundedModels, pollLogin, startLogin } from '../src/auth.mjs'
 import { buildConfig, launchEnv, writeConfig } from '../src/config.mjs'
@@ -49,6 +49,30 @@ function fail(message) {
 
 function engineBinary() {
   return process.env.TEKUCODE_OPENCODE || 'opencode'
+}
+
+/**
+ * The engine's major version — which config generation it reads.
+ *
+ * opencode 1.x takes `agent` with `prompt`; 2.x takes `agents` with `system` and
+ * a permissions ruleset. The two are mutually exclusive, and 1.x refuses to
+ * start on a file carrying the 2.x shape ("V2 permissions are not supported by
+ * OpenCode V1"). So the generated config follows the engine in front of it.
+ *
+ * Unknown reads as 1.x here — the opposite default from the desktop app, and for
+ * the same reason: whichever engine is most likely to be reading the file. A CLI
+ * install most often sits beside a 1.x engine, and 1.x is the generation that
+ * fails loudly rather than silently.
+ *
+ * @returns {Promise<number>} 1 or 2
+ */
+let engineMajorCache
+function engineMajor() {
+  if (engineMajorCache !== undefined) return engineMajorCache
+  const result = spawnSync(engineBinary(), ['--version'], { encoding: 'utf8', timeout: 20_000, windowsHide: true })
+  const match = `${result.stdout ?? ''}${result.stderr ?? ''}`.match(/(\d+)\.\d+/)
+  engineMajorCache = match ? Number(match[1]) : 1
+  return engineMajorCache
 }
 
 async function requireAccount() {
@@ -180,6 +204,7 @@ async function launchEngine(childArgs = []) {
       relayKey: relay.key,
       models,
       defaultModel,
+      engineMajor: engineMajor(),
     })
     await writeConfig(config)
     process.stderr.write(
@@ -240,6 +265,7 @@ async function cmdDoctor(argv) {
       relayKey: relay?.key ?? 'unused',
       models: models.length ? models : [{ id: 'free' }],
       defaultModel,
+      engineMajor: engineMajor(),
     })
     await writeConfig(config)
     record('config', `${opencodeFile} → ${selected}`)

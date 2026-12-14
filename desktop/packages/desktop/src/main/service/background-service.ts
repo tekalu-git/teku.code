@@ -138,6 +138,15 @@ const stop = Effect.fn("BackgroundService.stop")(function* () {
 const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: BackgroundServiceMachine.ConnectMode) {
   yield* Effect.logInfo("starting v2 background service")
 
+  // The engine generation decides the config the provider block is written into,
+  // so the version is resolved before the config is generated rather than after.
+  const path = yield* Path.Path
+  const desktopCli = yield* DesktopCli.Service
+  const cli = yield* desktopCli.resolve
+  Freecode.useEngineVersion(cli.version)
+
+  yield* Effect.logInfo("engine generation", { version: cli.version })
+
   // `OPENCODE_CONFIG` is generated a moment before the engine reads it, so this runs ahead of the spawn.
   // It never fails startup: without a credential the app runs on whatever providers the user already has.
   if (!process.env.OPENCODE_DESKTOP_TEST_ROOT)
@@ -152,11 +161,8 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
       Effect.catch((error) => Effect.logError("funded model provider unavailable", { error })),
     )
 
-  const path = yield* Path.Path
-  const desktopCli = yield* DesktopCli.Service
   const reuse = !app.isPackaged && process.env.OPENCODE_DESKTOP_REUSE_SERVER === "1"
   const isolated = !app.isPackaged && !reuse && process.env.OPENCODE_DESKTOP_ISOLATED_SERVER === "1"
-  const cli = yield* desktopCli.resolve
   const version = reuse ? undefined : serviceVersion({ channel: CHANNEL, isolated, mode, version: cli.version })
 
   if (isolated) process.env.XDG_STATE_HOME = app.getPath("userData")

@@ -312,6 +312,47 @@ check('auth: a stored credential refreshes and reports the account', async () =>
   assert(sessionCall.headers['x-freecode-machine-identity'], 'machine identity header')
 })
 
+check('config: the unattended agent follows the engine generation', async () => {
+  // The two generations are mutually exclusive — a 1.x engine refuses a file
+  // carrying the 2.x permissions ruleset, and keeps a 2.x `agents` entry's id
+  // while dropping its prompt. Either failure leaves an agent that stops to ask
+  // a question nobody is there to answer.
+  const v1 = await config.buildConfig({
+    relayOrigin: 'http://127.0.0.1:1',
+    relayKey: 'k',
+    models: [{ id: 'free' }],
+    engineMajor: 1,
+  })
+  const v2 = await config.buildConfig({
+    relayOrigin: 'http://127.0.0.1:1',
+    relayKey: 'k',
+    models: [{ id: 'free' }],
+    engineMajor: 2,
+  })
+
+  equal(v2.config.agent, undefined, 'v2 writes only the plural key')
+  equal(v1.config.agents, undefined, 'v1 writes only the singular key')
+
+  const one = v1.config.agent.autonomous
+  const two = v2.config.agents.autonomous
+
+  equal(one.mode, 'primary', 'v1 agent is primary')
+  assert(one.prompt.includes('Never stop to ask'), 'v1 prompt is the unattended one')
+  equal(one.permission.question, 'deny', 'v1 denies questions')
+  equal(one.system, undefined, 'v1 entry carries no v2 field')
+
+  equal(two.mode, 'primary', 'v2 agent is primary')
+  assert(two.system.includes('Never stop to ask'), 'v2 prompt is the unattended one')
+  equal(two.prompt, undefined, 'v2 entry carries no v1 field')
+  assert(
+    two.permissions.some((rule) => rule.action === 'question' && rule.effect === 'deny' && rule.resource === '*'),
+    'v2 denies questions as a ruleset',
+  )
+  for (const rule of two.permissions) {
+    equal(Object.keys(rule).sort(), ['action', 'effect', 'resource'], 'rule has exactly the schema fields')
+  }
+})
+
 check('relay: rejects a request without the run key', async () => {
   const { startRelay } = await import('../src/relay.mjs')
   const relay = await startRelay({ model: 'free' })

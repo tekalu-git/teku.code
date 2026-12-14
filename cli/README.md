@@ -18,6 +18,7 @@ tekucode/
   src/config.mjs        merges your config, the provider and MCP servers
   src/mcp.mjs           MCP server store
   src/probe.mjs         MCP handshake check
+  prompts/autonomous.md the unattended agent's instructions
   themes/grass.json     the old project's terminal theme
   assets/               icon.png, icon.ico, tc-ink.svg, tc-grass.svg
   test/                 loopback-API test suite (no account needed)
@@ -89,6 +90,37 @@ a partial config would drop your `llamacpp` provider or your `browse` server.
 The child engine runs with `--standalone` (so it never talks to the desktop app's
 background service) and with `FREECODE_*` / inherited `XDG_*` dropped: those point
 at the closed-source install, and a child that kept them would write into it.
+
+## Agents
+
+Three agents ship with the app:
+
+| agent | for |
+|---|---|
+| `build` | normal work, with you watching |
+| `plan` | reading and proposing, no edits |
+| `autonomous` | work that runs for hours while you are away |
+
+`autonomous` is the odd one. Its prompt (`prompts/autonomous.md`) forbids asking
+questions outright, denies the `question` permission in config, and runs the task
+as a loop — look, choose, act, verify, record, repeat — instead of a plan. For
+anything visual it verifies with a screenshot (`grim` on Wayland, `import` on
+X11, PowerShell + `System.Drawing` on Windows) rather than remembering what the
+layout should look like. It stops when the goal is verified, when two passes stop
+producing a measurable improvement, or when it needs a decision only you can make
+— and writes a report either way.
+
+The agent section is written in the generation the installed engine reads, because
+opencode's two config generations are mutually exclusive and each refuses the
+other's key:
+
+    engine 1.x   agent   { prompt, permission: { question: "deny" } }
+    engine 2.x   agents  { system, permissions: [{ action, resource, effect }] }
+
+A 1.x engine given `agents` keeps the id and silently drops the prompt, which for
+this agent is the worst case — it appears with no instructions and immediately
+asks a question nobody is there to answer. A 1.x engine given the 2.x ruleset
+refuses to start at all.
 
 ## MCP
 
