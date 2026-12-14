@@ -81,13 +81,21 @@ jobs:
         working-directory: desktop/packages/desktop
         run: |
           mkdir -p ../../../linux-dist
-          cp dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst ../../../linux-dist/ 2>/dev/null || true
+          # electron-builder writes the pacman target as `<name>-<arch>.pacman`, not the
+          # `.pkg.tar.zst` an Arch user installs. Rename it so the asset says what it is.
+          cp dist/*.AppImage dist/*.deb dist/*.rpm ../../../linux-dist/ 2>/dev/null || true
+          for f in dist/*.pacman; do
+            [ -e "$f" ] || continue
+            base=$(basename "$f")
+            cp "$f" "../../../linux-dist/${base%.pacman}.pkg.tar.zst"
+          done
           ls -lh ../../../linux-dist
           # A release with three of four targets is a broken release; fail loudly here
           # rather than discovering it from a user's bug report.
-          for pattern in '*.AppImage' '*.deb' '*.rpm' '*.pkg.tar.zst'; do
+          for pattern in "*.AppImage" "*.deb" "*.rpm" "*.pkg.tar.zst"; do
             if ! ls ../../../linux-dist/$pattern >/dev/null 2>&1; then
               echo "::error::no $pattern produced"
+              ls -1 dist | head -20
               exit 1
             fi
           done
