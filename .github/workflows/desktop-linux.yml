@@ -1,0 +1,87 @@
+name: desktop-linux
+
+# Builds the Linux packages: AppImage (portable), deb (Debian/Ubuntu), rpm
+# (Fedora/RHEL) and pacman (Arch family).
+#
+# Run it from the Actions tab, or publish a release and it attaches all four to
+# it. Nothing is signed, so packages carry no GPG signature — expected for a
+# build nobody paid a distributor for.
+#
+# The upload step needs write access to release assets, and the repository
+# default token is read-only.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # fpm (behind electron-builder's deb/rpm/pacman targets) shells out to rpmbuild
+      # and dpkg for metadata, and to squashfs-tools for the AppImage.
+      - name: System packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm dpkg dpkg-dev fakeroot squashfs-tools
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: bun install --frozen-lockfile
+
+      # Builds the renderer and main bundles, and downloads the platform CLI
+      # binary into resources/ (the repo does not carry binaries).
+      - name: Build
+        working-directory: desktop
+        run: bun run --cwd packages/desktop build
+
+      - name: Package
+        working-directory: desktop/packages/desktop
+        env:
+          # The release channel decides the app id, product name and package names,
+          # so the packages carry the same identity as the Windows installer.
+          OPENCODE_CHANNEL: prod
+        run: bunx electron-builder --linux --x64 --publish never --config electron-builder.config.ts
+
+      - name: Collect
+        working-directory: desktop/packages/desktop
+        run: |
+          mkdir -p ../../../linux-dist
+          cp dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst ../../../linux-dist/ 2>/dev/null || true
+          ls -lh ../../../linux-dist
+          # A release with three of four targets is a broken release; fail loudly here
+          # rather than discovering it from a user's bug report.
+          for pattern in '*.AppImage' '*.deb' '*.rpm' '*.pkg.tar.zst'; do
+            if ! ls ../../../linux-dist/$pattern >/dev/null 2>&1; then
+              echo "::error::no $pattern produced"
+              exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tekucode-linux-packages
+          path: linux-dist/*
+          retention-days: 30
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" linux-dist/* --clobber

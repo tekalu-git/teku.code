@@ -271,7 +271,11 @@ const getBase = (appId: string): Configuration => {
       },
       // pacman is the Arch family (CachyOS, Manjaro, EndeavourOS) target: one `.pkg.tar.zst`
       // that `pacman -U` resolves against the system's own repositories.
-      target: ["AppImage", "pacman", "rpm"],
+      //
+      // deb is listed explicitly: the `deb` block above configures *how* a deb is built
+      // (metainfo, legacy desktop entry), but a target has to be named here or electron-builder
+      // never produces one — which is why the Debian/Ubuntu families had nothing to install.
+      target: ["AppImage", "deb", "pacman", "rpm"],
     },
   }
 }

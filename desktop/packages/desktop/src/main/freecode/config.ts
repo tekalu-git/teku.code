@@ -147,7 +147,7 @@ export async function buildConfig(input: {
  * A 1.x engine given the 2.x ruleset refuses to start at all ("V2 permissions are
  * not supported by OpenCode V1"). So the shape follows the engine.
  */
-function agentSection(engineMajor: number): Json {
+function agentSection(engineMajor: number) {
   const text = AUTONOMOUS_PROMPT.trim()
   const permissions = Object.entries(AUTONOMOUS_PERMISSIONS)
 
@@ -165,10 +165,10 @@ function agentSection(engineMajor: number): Json {
     permission: AUTONOMOUS_PERMISSIONS,
   }
 
-  // oxlint-disable-next-line anti-slop/no-known-value-widening -- wire payload keyed by agent id
+  // One key or the other, never both: each generation refuses the other's.
   return engineMajor >= 2
-    ? ({ agents: { [AUTONOMOUS_AGENT_ID]: v2Entry } } as Json)
-    : ({ agent: { [AUTONOMOUS_AGENT_ID]: v1Entry } } as Json)
+    ? { agents: { [AUTONOMOUS_AGENT_ID]: v2Entry } }
+    : { agent: { [AUTONOMOUS_AGENT_ID]: v1Entry } }
 }
 
 /** Write the generated config where the engine reads it, and return the path. */
